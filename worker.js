@@ -102,7 +102,7 @@ function parseCsvRows(input) {
 
 function parseCsv(input) {
   const rows = parseCsvRows(input);
-  const required = ["county", "fault_events_2021_24", "fault_rate_per_10000_meter_years", "historical_rate_rank", "historical_rate_rank_2021_23_sensitivity", "annual_top5_appearances", "customer_interruption_instances", "fault_events_over_72h", "notes", "live_override", "campaign_capacity_slots", "resource_override"];
+  const required = ["county", "fault_events_2021_24", "fault_rate_per_10000_meter_years", "historical_rate_rank", "historical_rate_rank_2021_23_sensitivity", "annual_top5_appearances", "customer_interruption_instances", "fault_events_over_72h", "notes", "live_override", "campaign_capacity_slots", "campaign_surge_slots", "resource_override"];
   if (!required.every((name) => Object.hasOwn(rows[0] || {}, name))) throw new Error("County Sheet is missing a required column");
   return rows;
 }
@@ -389,6 +389,7 @@ function seasonalMetrics(seasonalRows, county, season) {
   const number = (name) => sheetNumber(row[name]);
   const values = {
     fault_events_2021_24: number("fault_events_2021_24"),
+    seasonal_meter_years_2021_24: number("seasonal_meter_years_2021_24"),
     fault_rate_per_10000_season_meter_years: number("fault_rate_per_10000_season_meter_years"),
     fault_rate_rank_2021_24: number("fault_rate_rank_2021_24"),
     fault_rate_rank_2021_23_sensitivity: number("fault_rate_rank_2021_23_sensitivity"),
@@ -492,18 +493,28 @@ function warningEvidenceContext(warning, evidenceRows) {
 
 function readCampaignCapacity(rows) {
   const values = rows.map((row) => String(row.campaign_capacity_slots || "").trim());
+  const surgeValues = rows.map((row) => String(row.campaign_surge_slots || "").trim());
   if (values.some((value) => !/^\d+$/.test(value) || Number(value) < 0 || Number(value) > 26)) {
     throw new Error("campaign_capacity_slots must be the same whole number from 0 to 26 on every county row");
   }
   const distinct = [...new Set(values)];
   if (distinct.length !== 1) throw new Error("campaign_capacity_slots must match across all 26 county rows");
-  const overrides = rows.map((row) => String(row.resource_override || "").trim()).filter(Boolean);
-  if (overrides.length > 1 || (overrides.length === 1 && (!/^\d+$/.test(overrides[0]) || Number(overrides[0]) < 0 || Number(overrides[0]) > 26))) {
-    throw new Error("Use one blank-or-whole-number resource_override (0–26) to rehearse a campaign capacity change");
+  if (surgeValues.some((value) => !/^\d+$/.test(value) || Number(value) < 0 || Number(value) > 26) || new Set(surgeValues).size !== 1) {
+    throw new Error("campaign_surge_slots must be the same whole number from 0 to 26 on every county row");
   }
+  const overrides = rows.map((row) => String(row.resource_override || "").trim()).filter(Boolean);
+  const planned = Number(distinct[0]);
+  const reserve = Number(surgeValues[0]);
+  if (overrides.length > 1 || (overrides.length === 1 && (!/^\d+$/.test(overrides[0]) || Number(overrides[0]) < 0 || Number(overrides[0]) > planned + reserve))) {
+    throw new Error(`Use one blank-or-whole-number resource_override (0–${planned + reserve}) to rehearse total package capacity`);
+  }
+  const total = overrides.length ? Number(overrides[0]) : planned + reserve;
   return {
-    base: Number(distinct[0]),
-    effective: overrides.length ? Number(overrides[0]) : Number(distinct[0]),
+    base: planned,
+    surge: reserve,
+    effective: total,
+    effective_baseline: Math.min(planned, total),
+    effective_surge: Math.min(reserve, Math.max(0, total - planned)),
     overridden: overrides.length > 0
   };
 }
@@ -566,12 +577,12 @@ function deterministicDecision(rows, seasonalRows, warnings, checkedAt, question
       priority_mean_component_rank: row.priority_mean_rank_2021_24,
       priority_rank_2021_23_sensitivity: row.priority_rank_2021_23_sensitivity,
       priority_mean_component_rank_2021_23_sensitivity: row.priority_mean_rank_2021_23_sensitivity,
-      all_year_fault_events_2021_24: row.all_year_fault_events_2021_24,
+      fault_events_2021_24: row.all_year_fault_events_2021_24,
       seasonal_fault_events_2021_24: sheetNumber(row.fault_events_2021_24),
-      all_year_customer_interruption_instances: row.all_year_customer_interruption_instances,
+      seasonal_meter_years_2021_24: row.seasonal_meter_years_2021_24,
+      customer_interruption_instances: row.all_year_customer_interruption_instances,
       seasonal_customer_interruption_instances: sheetNumber(row.customer_interruption_instances),
       all_year_fault_events_over_72h: row.all_year_fault_events_over_72h,
-      seasonal_fault_events_over_72h: sheetNumber(row.fault_events_over_72h),
       fault_rate_per_10000_season_meter_years: row.fault_rate_per_10000_season_meter_years,
       fault_rate_rank_2021_24: row.fault_rate_rank_2021_24,
       fault_rate_rank_2021_23_sensitivity: row.fault_rate_rank_2021_23_sensitivity,
@@ -598,34 +609,34 @@ function deterministicDecision(rows, seasonalRows, warnings, checkedAt, question
       rehearsal: countyWarnings.some((w) => w.rehearsal)
     };
   }).sort((a, b) => (b.alert_level - a.alert_level) || (a.priority_rank - b.priority_rank) || a.county.localeCompare(b.county));
-  const eligible = countyRows.filter((row) => row.current_warning);
-  const selected = eligible.slice(0, campaignCapacity.effective);
-  const selectedSlots = new Map(selected.map((row, index) => [row.county, index + 1]));
   const ranked = countyRows.map((row, index) => ({
     ...row,
     outreach_queue_rank: index + 1,
-    campaign_slot: selectedSlots.get(row.county) || null,
-    campaign_selected: selectedSlots.has(row.county),
-    allocation_note: selectedSlots.has(row.county)
-      ? `Selected for additional outreach in prototype slot ${selectedSlots.get(row.county)} of ${campaignCapacity.effective}.`
-      : row.current_warning
-        ? `Not selected this review: ${campaignCapacity.effective} campaign slot(s), ordered by alert category then historical seasonal rank.`
-        : "No qualifying live warning mapped; baseline preparedness category remains visible."
+    baseline_campaign_slot: row.priority_rank_2021_24 <= campaignCapacity.effective_baseline ? row.priority_rank_2021_24 : null,
+    campaign_slot: null,
+    campaign_selected: false,
+    campaign_selection_basis: null,
+    campaign_surge_slot: null,
+    allocation_note: "Seasonal baseline packages are assigned after the forecast refresh."
   }));
+  const eligible = ranked.filter((row) => row.current_warning);
   const liveRelevant = warnings.filter((w) => w.valid && w.qualifying);
   const unmapped = liveRelevant.filter((w) => !w.counties.length);
   const summary = liveRelevant.length
     ? `${liveRelevant.length} qualifying Met Eireann warning(s) are active or issued and unexpired. ${eligible.length} county or counties match the Sheet.`
     : (unmapped.length ? "A relevant current warning was found, but its county area could not be matched. The full historical ranking is still shown; check Met Eireann directly for its coverage." : "No qualifying outage-relevant warning is currently issued and unexpired. Show routine 72-hour preparedness advice; the full historical ranking remains available for planning.");
   const warningSummary = `${summary} Checked ${checkedAt}. Feed cache instruction: ${cacheControl}.`;
-  const rankingSummary = `${season[0].toUpperCase()}${season.slice(1)} view: historical priority remains the equal-weight mean of four 2021–2024 seasonal metric ranks, with 2021–2023 sensitivity and every component shown. Baseline alert bands use seasonal rank: 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. Current hazard and warning colour can reinforce or raise each county's category; the highest applicable tier wins, without adding warning ratios. The live outreach queue orders by alert category, warning status, forecast review window, then historical rank. ${campaignCapacity.effective} campaign slot(s) are available${campaignCapacity.overridden ? " (resource override rehearsal active)" : " (prototype assumption)"}; counties with qualifying official warnings are considered first; remaining slots may go to counties with forecast weather-review flags. Historical rank is not a probability.`;
+  const rankingSummary = `${season[0].toUpperCase()}${season.slice(1)} view: historical priority remains the equal-weight mean of four 2021–2024 seasonal metric ranks, with 2021–2023 sensitivity and every component shown. Baseline alert bands use seasonal rank: 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. Current hazard and warning colour can reinforce or raise each county's category; the highest applicable tier wins, without adding warning ratios. All counties retain routine preparedness information. The prototype plans ${campaignCapacity.effective_baseline} seasonal baseline package(s) and up to ${campaignCapacity.effective_surge} reserve package(s) for emerging conditions${campaignCapacity.overridden ? " (resource override rehearsal active)" : ""}. Warnings tailor baseline packages and can nominate reserve counties; near-term forecast review may nominate remaining reserve packages. Neither displaces a baseline county. The Campaign Manager approves changes; the prototype sends nothing. Historical rank is not a probability.`;
   const inScope = !/\b(my (house|home|address)|which household|probability that i|will i lose power|exact customer|specific home|exact homes?|which .*feeder|feeder.*fail|specific feeder)\b/i.test(question);
   let deterministicSummary;
   if (!inScope) deterministicSummary = "This county-level dataset cannot estimate an individual household's outage probability or identify a specific home. Use official ESB outage information for reported outages.";
-  else deterministicSummary = `${rankingSummary} ${eligible.length ? `${eligible.length} county or counties currently have a mapped qualifying warning; ${selected.length} are recommended for additional outreach in this review snapshot` : "No qualifying county warning is currently mapped; no additional candidate is recommended from the live-warning queue and routine 72-hour preparedness advice continues"}${unmapped.length ? "; at least one relevant warning could not be mapped to a county, so check the warning area directly" : ""}. These are recommendations for the Campaign Manager to review, not actions already sent or logged. Warnings change category, eligibility, timing and message intensity; they do not prove an outage will occur. County rates describe station-attributed historical burden, not household outage probability.`;
+  else deterministicSummary = `${rankingSummary} ${eligible.length ? `${eligible.length} county or counties currently have a mapped qualifying warning` : "No qualifying county warning is currently mapped"}${unmapped.length ? "; at least one relevant warning could not be mapped to a county, so check the warning area directly" : ""}. Warnings can change category, shortlist order and message intensity; they do not prove an outage will occur. County rates describe station-attributed historical burden, not household outage probability.`;
   return { ranked_counties: ranked, warning_summary: warningSummary, ranking_summary: rankingSummary,
     deterministic_summary: deterministicSummary, warnings, eligible_counties: eligible, season, in_scope: inScope,
     campaign_capacity: campaignCapacity.effective, campaign_capacity_base: campaignCapacity.base,
+    campaign_surge_capacity: campaignCapacity.surge,
+    campaign_effective_baseline_capacity: campaignCapacity.effective_baseline,
+    campaign_effective_surge_capacity: campaignCapacity.effective_surge,
     campaign_capacity_override_active: campaignCapacity.overridden,
     campaign_selected_counties: ranked.filter((row) => row.campaign_selected),
     used_rehearsal_override: ranked.some((x) => x.rehearsal),
@@ -647,33 +658,46 @@ async function applyCampaignForecasts(decision, now, env = {}) {
     ((b.forecast_timing?.signal_level || 0) - (a.forecast_timing?.signal_level || 0)) ||
     (a.priority_rank - b.priority_rank) || a.county.localeCompare(b.county)
   );
-  const warned = ordered.filter((row) => row.current_warning);
-  const forecastOnly = ordered.filter((row) => !row.current_warning && (row.forecast_timing?.signal_level || 0) > 0);
-  const candidates = [...warned, ...forecastOnly];
-  const selected = candidates.slice(0, decision.campaign_capacity);
-  const selectedSlots = new Map(selected.map((row, index) => [row.county, index + 1]));
+  const baseline = [...withForecasts].sort((a, b) => (a.priority_rank - b.priority_rank) || a.county.localeCompare(b.county));
+  const baselineSelected = baseline.slice(0, decision.campaign_effective_baseline_capacity);
+  const baselineSlots = new Map(baselineSelected.map((row, index) => [row.county, index + 1]));
+  const warned = ordered.filter((row) => row.current_warning && !baselineSlots.has(row.county));
+  const forecastOnly = ordered.filter((row) => !row.current_warning && !baselineSlots.has(row.county) && (row.forecast_timing?.signal_level || 0) === 2);
+  const surgeCandidates = [];
+  const seen = new Set();
+  for (const row of [...warned, ...forecastOnly]) if (!seen.has(row.county)) { seen.add(row.county); surgeCandidates.push(row); }
+  const surgeSelected = surgeCandidates.slice(0, decision.campaign_effective_surge_capacity);
+  const surgeSlots = new Map(surgeSelected.map((row, index) => [row.county, index + 1]));
+  const selectedSlots = new Map([...baselineSelected.map((row, index) => [row.county, index + 1]), ...surgeSelected.map((row, index) => [row.county, decision.campaign_effective_baseline_capacity + index + 1])]);
+  const candidateQueueRanks = new Map(surgeCandidates.map((row, index) => [row.county, index + 1]));
   decision.ranked_counties = ordered.map((row, index) => {
     const campaignSlot = selectedSlots.get(row.county) || null;
-    const forecastOnlySelection = campaignSlot && !row.current_warning;
+    const isBaseline = baselineSlots.has(row.county);
+    const selectionBasis = isBaseline ? (row.current_warning ? "Seasonal baseline · warning-tailored" : "Seasonal baseline") : surgeSlots.has(row.county) ? (row.current_warning ? "Reserve · current official warning" : "Reserve · forecast within 72 hours") : null;
     const outreachAction = row.current_warning
       ? row.outreach_action
       : (row.forecast_timing?.signal_level || 0) > 0
         ? `Lower-priority weather review (${row.forecast_timing.timing}); prepare outreach and recheck official warnings.`
         : row.outreach_action;
-    const allocationNote = campaignSlot
-      ? row.current_warning
-        ? `Selected for additional outreach in prototype slot ${campaignSlot} of ${decision.campaign_capacity} because a qualifying official warning is mapped.`
-        : `Selected in prototype slot ${campaignSlot} of ${decision.campaign_capacity} using the lower-priority forecast timing signal; no qualifying county warning is mapped.`
-      : row.current_warning
-        ? `Not selected: ${decision.campaign_capacity} slot(s) are filled or ranked ahead by alert category, warning status, forecast timing, then historical seasonal rank.`
-        : (row.forecast_timing?.signal_level || 0) > 0
-            ? "Forecast timing signal is below the available campaign capacity; check updated warnings and forecast."
-            : "No qualifying warning or prototype forecast timing trigger; baseline preparedness category remains visible.";
-    return { ...row, outreach_queue_rank: index + 1, campaign_slot: campaignSlot, campaign_selected: Boolean(campaignSlot), outreach_action: outreachAction, allocation_note: allocationNote };
+    const baselineSlot = baselineSlots.get(row.county) || null;
+    const surgeSlot = surgeSlots.get(row.county) || null;
+    const allocationNote = baselineSlot
+      ? `Seasonal baseline package ${baselineSlot} of ${decision.campaign_effective_baseline_capacity}; it stays in place. ${row.current_warning ? "Tailor its message and timing to the current official warning." : "Refresh the seasonal message as scheduled."} Campaign Manager approval required; nothing is sent.`
+      : surgeSlot
+        ? `Recommended reserve package ${surgeSlot} of ${decision.campaign_effective_surge_capacity} for ${selectionBasis.toLowerCase()}. It adds to the baseline plan and does not displace another county. Campaign Manager approval required; nothing is sent.`
+        : row.current_warning
+          ? `Additional warning candidate beyond the ${decision.campaign_effective_surge_capacity} reserve package(s); shown for Campaign Manager overflow decision. No automatic displacement.`
+          : (row.forecast_timing?.signal_level || 0) === 1
+            ? "Forecast signal is in days 4–10: stage a draft and recheck as it approaches; it does not consume a reserve package yet."
+            : "Outside the focused package plan. Routine preparedness information remains available in this county.";
+    return { ...row, outreach_queue_rank: candidateQueueRanks.get(row.county) || null, baseline_campaign_slot: baselineSlot, campaign_surge_slot: surgeSlot, campaign_slot: campaignSlot, campaign_selection_basis: campaignSlot ? selectionBasis : null, campaign_selected: Boolean(campaignSlot), outreach_action: outreachAction, allocation_note: allocationNote };
   });
   decision.eligible_counties = decision.ranked_counties.filter((row) => row.current_warning);
   decision.forecast_eligible_counties = decision.ranked_counties.filter((row) => !row.current_warning && (row.forecast_timing?.signal_level || 0) > 0);
-  decision.campaign_selected_counties = decision.ranked_counties.filter((row) => row.campaign_selected);
+  decision.campaign_selected_counties = decision.ranked_counties.filter((row) => row.campaign_selected).sort((a,b) => a.campaign_slot - b.campaign_slot);
+  decision.campaign_surge_counties = decision.ranked_counties.filter((row) => row.campaign_surge_slot).sort((a,b) => a.campaign_surge_slot - b.campaign_surge_slot);
+  decision.campaign_surge_overflow = surgeCandidates.slice(decision.campaign_effective_surge_capacity).map((row, index) => ({ county: row.county, overflow_rank: index + 1, trigger: row.current_warning ? "Current official warning" : "Forecast weather review within 72 hours", alert_category: row.alert_category, priority_rank: row.priority_rank }));
+  decision.campaign_baseline_counties = decision.ranked_counties.filter((row) => row.baseline_campaign_slot).sort((a,b) => a.baseline_campaign_slot - b.baseline_campaign_slot);
   const soon = decision.ranked_counties.filter((row) => row.forecast_timing?.signal_level === 2).length;
   const later = decision.ranked_counties.filter((row) => row.forecast_timing?.signal_level === 1).length;
   const unavailable = decision.ranked_counties.filter((row) => !row.forecast_timing?.available).length;
@@ -682,15 +706,17 @@ async function applyCampaignForecasts(decision, now, env = {}) {
   decision.forecast_checked_at_utc = firstForecast?.checked_at_utc || null;
   decision.forecast_window_through = decision.ranked_counties.map((row) => row.forecast_timing?.through).filter(Boolean).sort().at(-1) || null;
   decision.forecast_url = FORECAST_URL;
-  const triggerPolicy = `Prototype weather-review thresholds: forecast gust at least ${FORECAST_PLANNING_GUST_KMH} km/h, rainfall at least ${FORECAST_PLANNING_RAIN_6H_MM} mm over a complete rolling 6-hour window, or at least ${FORECAST_PLANNING_RAIN_24H_MM} mm over a complete rolling 24-hour window. A qualifying forecast adds a review flag and lower-priority timing prompt only; it does not change county rank/category and is not an official warning or validated outage-risk threshold. Longer-range details are less certain and should be rechecked as they update.`;
-  decision.ranking_summary = decision.ranking_summary
-    .replace("The live outreach queue orders by alert category, then historical rank.", "The live outreach queue orders by alert category, then qualifying official warning, then forecast window, then historical rank.")
-    .replace("eligible warned counties fill them in queue order.", "counties with qualifying official warnings are considered first; remaining slots may go to counties with forecast timing triggers.");
-  decision.ranking_summary += ` The county-centroid 10-day point forecast is a lower-priority timing factor. A forecast does not change the seasonal rank or alert category. ${triggerPolicy}`;
-  decision.deterministic_summary = decision.deterministic_summary
-    .replace("eligible warned counties fill them in queue order.", "warned counties are considered first and remaining slots may go to counties with forecast weather-review flags.")
-    .replace("eligible warned counties fill them in queue order", "warned counties are considered first and remaining slots may go to counties with forecast weather-review flags")
-    + ` ${decision.forecast_summary} ${triggerPolicy}`;
+  const triggerPolicy = `Prototype weather-review thresholds: forecast gust at least ${FORECAST_PLANNING_GUST_KMH} km/h, rainfall at least ${FORECAST_PLANNING_RAIN_6H_MM} mm over a complete rolling 6-hour window, or at least ${FORECAST_PLANNING_RAIN_24H_MM} mm over a complete rolling 24-hour window. A forecast flag within 72 hours may nominate a reserve package after current warnings; a days 4–10 signal only stages a draft for recheck. Forecast flags do not change county rank/category and are not official warnings or validated outage-risk thresholds. Longer-range details are less certain and should be rechecked as they update.`;
+  decision.ranking_summary += ` Reserve packages are additional to the seasonal baseline, up to ${decision.campaign_effective_surge_capacity} this review. Official-warning counties outside the baseline are considered first, then counties with forecast review within 72 hours; days 4–10 only stage drafts. No baseline package is displaced. Further candidates appear as overflow for the Campaign Manager.`;
+  decision.ranking_summary += ` The 10-day county-centroid forecast is a lower-priority timing factor and does not change seasonal ranks or categories. ${triggerPolicy}`;
+  const slotList = decision.campaign_selected_counties
+    .sort((a,b) => a.campaign_slot - b.campaign_slot)
+    .map((row) => `${row.baseline_campaign_slot ? `baseline ${row.baseline_campaign_slot}` : `reserve ${row.campaign_surge_slot}`}: ${row.county} (${row.campaign_selection_basis})`).join("; ");
+  if (decision.in_scope) {
+    decision.deterministic_summary = `${decision.ranking_summary} ${decision.forecast_summary} Recommended packages for Campaign Manager review: ${slotList || "no package slots (capacity is zero)"}. The seasonal baseline stays in place; reserve packages are additional. All counties retain routine preparedness information. This is a recommendation only; nothing is sent. ${triggerPolicy}`;
+  } else {
+    decision.deterministic_summary += ` ${decision.forecast_summary} ${triggerPolicy}`;
+  }
   return decision;
 }
 
@@ -806,7 +832,7 @@ async function aiExplanation(decision, env) {
     return { text: decision.deterministic_summary, status: "AI explanation unavailable: usage limit could not be checked; deterministic result shown." };
   }
   const model = env.OPENAI_MODEL || "gpt-6-luna";
-  const system = `You explain a READY72 preparedness outreach decision. Never calculate, alter, or reorder rates, alert categories, or campaign slots. Use the separate all_year_county_metrics for whole-period/all-year county counts, rates and all-year rank comparisons; use seasonal fields only for the selected-season campaign order. Do not treat a selected-season count as an all-year count. For questions about whether a county lead is a 2024-only effect, compare the supplied all-year 2021–2024 and 2021–2023 sensitivity ranks and annual top-five appearances, not just the selected-season ranks; the deterministic policy has already assigned all 26 counties. Use only its facts. Respect and mention relevant row-level Sheet notes and constraints when explaining a county. Summarize the selected season, baseline category, live warning category, lower-priority 10-day forecast weather-review flags, and which counties fill the stated capacity. Official warning counties take precedence over forecast-review candidates. Forecast thresholds are transparent scenario assumptions: gust at least 75 km/h, complete rolling 6-hour rainfall at least 15 mm, or complete rolling 24-hour rainfall at least 25 mm. A forecast review can affect timing and queue/slot selection after warning and category priorities, but never changes historical rank or alert category; it is not an official warning or validated outage-risk threshold. Explain that warning severity and hazard may reinforce or raise a category, but warning ratios are not multiplied or added. State that historical rates are station-attributed descriptive burden, not household probability. Weather warnings are not outages and overlap is not causation. If asked for individual household risk, exact affected customers, outage cause, grid investment, flooding, or other unsupported content, say the data cannot answer. Keep the answer concise. Mention warning and forecast retrieval time and named sources when relevant.`;
+  const system = `You explain a READY72 preparedness outreach decision. Never calculate, alter, or reorder rates, alert categories, or campaign slots. Use the separate all_year_county_metrics for whole-period/all-year county counts, rates and all-year rank comparisons; use seasonal fields only for the selected-season campaign order. Do not treat a selected-season count as an all-year count. For questions about whether a county lead is a 2024-only effect, compare the supplied all-year 2021–2024 and 2021–2023 sensitivity ranks and annual top-five appearances, not just the selected-season ranks; the deterministic policy has already assigned all 26 counties. Use only its facts. Respect and mention relevant row-level Sheet notes and constraints when explaining a county. Summarize the selected season, baseline category, live warning category, lower-priority 10-day forecast weather-review flags, and the recommended package counties. The plan is three seasonal baseline packages plus up to two reserve packages. Warnings tailor baseline packages; current warnings outside the baseline are considered first for reserve capacity, then forecast-review signals within 72 hours. Days 4–10 stage drafts only. Baseline assignments are never automatically displaced. If reserve demand exceeds two, show overflow for Campaign Manager decision. One package means a county-tailored preparedness message, local-partner distribution and follow-up review. Operations checks existing activity; the Campaign Manager approves changes. This tool drafts recommendations only; nothing is sent. Forecast thresholds are transparent scenario assumptions: gust at least 75 km/h, complete rolling 6-hour rainfall at least 15 mm, or complete rolling 24-hour rainfall at least 25 mm. A forecast review can affect timing and slot selection after warning and category priorities, but never changes historical rank or alert category; it is not an official warning or validated outage-risk threshold. Explain that warning severity and hazard may reinforce or raise a category, but warning ratios are not multiplied or added. State that historical rates are station-attributed descriptive burden, not household probability. Weather warnings are not outages and overlap is not causation. If asked for individual household risk, exact affected customers, outage cause, grid investment, flooding, or other unsupported content, say the data cannot answer. Keep the answer concise. Mention warning and forecast retrieval time and named sources when relevant.`;
   const payload = {
     model,
     input: [
@@ -817,7 +843,7 @@ async function aiExplanation(decision, env) {
         all_26_ranked_counties: decision.ranked_counties,
         all_year_county_metrics: decision.ranked_counties.map((row) => ({
           county: row.county,
-          fault_events_2021_24: row.all_year_fault_events_2021_24,
+          fault_events_2021_24: row.fault_events_2021_24,
           fault_rate_per_10000_meter_years: row.all_year_fault_rate_per_10000_meter_years,
           fault_rate_rank_2021_24: row.all_year_fault_rate_rank_2021_24,
           fault_rate_rank_2021_23_sensitivity: row.all_year_fault_rate_rank_2021_23_sensitivity,
@@ -825,12 +851,19 @@ async function aiExplanation(decision, env) {
         })),
         currently_warned_counties: decision.eligible_counties,
         campaign_capacity: decision.campaign_capacity,
+        campaign_capacity_base: decision.campaign_capacity_base,
+        campaign_surge_capacity: decision.campaign_surge_capacity,
+        campaign_effective_baseline_capacity: decision.campaign_effective_baseline_capacity,
+        campaign_effective_surge_capacity: decision.campaign_effective_surge_capacity,
+        campaign_baseline_counties: decision.campaign_baseline_counties,
         campaign_selected_counties: decision.campaign_selected_counties,
+        campaign_surge_counties: decision.campaign_surge_counties,
+        campaign_surge_overflow: decision.campaign_surge_overflow,
         current_warnings: decision.warnings.filter((w) => w.qualifying),
         deterministic_recommendation: decision.deterministic_summary,
         warning_summary: decision.warning_summary,
         ranking_summary: decision.ranking_summary,
-        policy: "Show all 26 counties. Baseline alert category uses the selected season's historical composite rank: 1–7 Elevated, 8–19 Watch, 20–26 Business as usual. A valid county warning may reinforce or raise the category using hazard and official colour; use the highest applicable tier and never add ratios. Wind Yellow is Elevated; Wind Orange/Red High alert. Rain/Thunderstorm/Snow-Ice Yellow is Watch, Orange Elevated, Red High alert; mark sparse or absent historical evidence. A forecast never changes a historical rank or alert category. It is a lower-priority timing factor and may fill campaign slots only after counties with qualifying official warnings. Flag weather review for gust >=75 km/h, complete rolling 6-hour rainfall >=15 mm, or complete rolling 24-hour rainfall >=25 mm. These scenario thresholds are not official warning criteria or validated outage-risk thresholds. Category labels are preparedness outreach levels, not outage probability. A prototype capacity of 3 additional-outreach county slots is allocated to warned counties first, then forecast-review counties; queue orders follow category, warning, forecast window, then seasonal rank. Keep the original 1–26 seasonal composite rank visible and unchanged; a human approves action."
+        policy: "Show all 26 counties. Baseline alert category uses the selected season's historical composite rank: 1–7 Elevated, 8–19 Watch, 20–26 Business as usual. A valid county warning may reinforce or raise the category using hazard and official colour; use the highest applicable tier and never add ratios. Wind Yellow is Elevated; Wind Orange/Red High alert. Rain/Thunderstorm/Snow-Ice Yellow is Watch, Orange Elevated, Red High alert; mark sparse or absent historical evidence. A forecast never changes historical rank or alert category. Business plan: three quarterly baseline packages follow seasonal rank and are never displaced automatically. A warning on a baseline county tailors its existing package. Add up to two reserve packages for qualifying warning counties outside baseline first, then qualifying forecast review within 72 hours. Days 4–10 only stage drafts for a later recheck. If reserve candidates exceed capacity, show overflow for Campaign Manager decision. Each package means a county-tailored preparedness message, local-partner distribution and follow-up review. Routine advice stays available in every county. Operations checks live evidence and current campaign activity; the Campaign Manager approves changes. The prototype drafts recommendations only; it sends nothing and keeps no outreach log. Forecast review thresholds are gust >=75 km/h, complete rolling 6-hour rainfall >=15 mm, or complete rolling 24-hour rainfall >=25 mm. These scenario thresholds are not official warning criteria or validated outage-risk thresholds. Category labels are preparedness outreach levels, not outage probability. Keep the original 1–26 seasonal composite rank visible and unchanged."
       }) }] }
     ],
     max_output_tokens: 500,
@@ -859,6 +892,9 @@ async function aiExplanation(decision, env) {
 
 async function customerAiExplanation(customer, question, env) {
   const fallback = customer.preparedness_advice.join(" ");
+  if (/\b(which exact homes?|specific home|which household|which .*feeder|feeder.*fail|specific feeder|exact customer)\b/i.test(question)) {
+    return { text: `I can’t identify exact homes or predict which ESB feeder will fail. The county-level history and weather sources do not support household- or feeder-level outage predictions. Use ESB Networks PowerCheck for reported outages.`, status: "out_of_scope_guardrail" };
+  }
   if (!env.OPENAI_API_KEY) return { text: fallback, status: "AI explanation not configured; deterministic area guidance shown." };
   if (!env.USAGE) return { text: fallback, status: "AI explanation unavailable: server usage limit is not configured; deterministic area guidance shown." };
   try {
@@ -1018,8 +1054,14 @@ export async function handleRequest(request, env = {}) {
       warning_summary: decision.warning_summary, ranking_summary: decision.ranking_summary,
       ranked_counties: decision.ranked_counties, eligible_counties: decision.eligible_counties,
       campaign_capacity: decision.campaign_capacity, campaign_capacity_base: decision.campaign_capacity_base,
+      campaign_surge_capacity: decision.campaign_surge_capacity,
+      campaign_effective_baseline_capacity: decision.campaign_effective_baseline_capacity,
+      campaign_effective_surge_capacity: decision.campaign_effective_surge_capacity,
       campaign_capacity_override_active: decision.campaign_capacity_override_active,
       campaign_selected_counties: decision.campaign_selected_counties,
+      campaign_baseline_counties: decision.campaign_baseline_counties,
+      campaign_surge_counties: decision.campaign_surge_counties,
+      campaign_surge_overflow: decision.campaign_surge_overflow,
       forecast_eligible_counties: decision.forecast_eligible_counties,
       forecast_summary: decision.forecast_summary,
       season: decision.season,
