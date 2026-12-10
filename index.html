@@ -48,6 +48,7 @@
     .category-filter span { display:block; font-size:.78rem; font-weight:500; opacity:.82; }
     .county-results-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:18px 0 10px; }
     .county-results-heading h3 { margin:0; }
+    .county-results-note { margin:0 0 10px; }
     .county-card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); gap:12px; }
     .county-card { border:1px solid var(--line); border-radius:12px; padding:15px; background:#fbfdfe; }
     .county-card-header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
@@ -96,11 +97,12 @@
   </header>
   <main>
     <nav class="tabs" role="tablist" aria-label="Choose a view">
-      <button id="customerTab" role="tab" aria-selected="true" aria-controls="customerPanel">Customer advice</button>
-      <button id="operationsTab" class="secondary" role="tab" aria-selected="false" aria-controls="operationsPanel">Campaign planning</button>
+      <button id="operationsTab" role="tab" aria-selected="true" aria-controls="operationsPanel">Campaign planning</button>
+      <button id="customerTab" class="secondary" role="tab" aria-selected="false" aria-controls="customerPanel">Customer advice preview</button>
     </nav>
-    <section id="customerPanel" class="panel" role="tabpanel" aria-labelledby="customerTab">
+    <section id="customerPanel" class="panel" role="tabpanel" aria-labelledby="customerTab" hidden>
       <h2>Advice for your area</h2>
+      <p class="muted">This secondary view demonstrates how Operations' county evidence and live weather conditions could translate into household preparedness advice. It does not change the Campaign Manager's county decision or estimate an individual home's outage risk.</p>
       <label for="countySelect">Choose your county</label>
       <select id="countySelect"><option value="">Select a county</option></select>
       <p class="muted">The county selection provides historical context and county warnings. The forecast uses an approximate county reference point unless you choose to share your device location for this request.</p>
@@ -135,9 +137,9 @@
         <p id="customerAnswer" class="muted">No question has been answered yet.</p>
       </div>
     </section>
-    <section id="operationsPanel" class="panel" role="tabpanel" aria-labelledby="operationsTab" hidden>
+    <section id="operationsPanel" class="panel" role="tabpanel" aria-labelledby="operationsTab">
       <h2>County outreach decision</h2>
-      <p class="muted campaign-intro">The Campaign Manager asks Operations to identify counties for seasonal preparedness outreach. This review shows the historical county ranking and how current Met Éireann warnings affect outreach priority, for the manager to assess and approve.</p>
+      <p class="muted campaign-intro">The Campaign Manager asks Operations where seasonal preparedness outreach should focus and when to time it. Historical county evidence sets the baseline, current Met Éireann warnings can raise its alert category, and the 10-day point forecast is a lower-priority timing signal. The Operations team provides the evidence; the Campaign Manager approves the action.</p>
       <label for="campaignSeason">Season to review</label>
       <select id="campaignSeason">
         <option value="current">Current season</option>
@@ -147,15 +149,16 @@
         <option value="autumn">Autumn (Sep–Nov)</option>
       </select>
       <label for="question">Optional question from the Campaign Manager</label>
-      <textarea id="question" maxlength="500" placeholder="Leave blank for the seasonal campaign review, or ask about a county or warning." autocomplete="off"></textarea>
+      <textarea id="question" maxlength="500" placeholder="Leave blank for the seasonal campaign review, or ask about county priorities, warnings or forecast timing." autocomplete="off"></textarea>
       <button id="ask" type="button">Review county priorities</button>
       <div id="operationsStatus" class="notice" role="status" aria-live="polite">Each review refreshes the county evidence and current warning feed.</div>
       <h3>Campaign snapshot</h3>
       <div id="campaignSnapshot" class="campaign-snapshot" aria-live="polite"><div class="snapshot-card"><strong>Status</strong><span>Run a review to load current evidence</span></div></div>
       <div class="county-results-heading"><h3>Explore counties by alert category</h3><span id="countyResultCount" class="muted"></span></div>
+      <p class="muted county-results-note">Forecast timing may affect the outreach queue and fill remaining scenario slots after counties with qualifying official warnings. It does not change a county's seasonal rank or alert category.</p>
       <div id="categoryFilters" class="category-filters" role="group" aria-label="Filter counties by alert category"></div>
       <div id="results" class="county-card-grid" aria-live="polite"></div>
-      <details class="disclosure"><summary>How to read the ranking and warning overlay</summary><p class="muted">Seasonal historical rank sets the baseline: ranks 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. A current warning may reinforce or raise a county’s category; the highest applicable tier applies. The prototype shows up to three additional-outreach slots as a scenario assumption. Warning ratios are not added or multiplied. The four-metric equal-weight historical rank is a working assumption, not a validated risk score; rates are station-attributed historical burden, not household outage probabilities. The 10-day forecast informs customer advice but does not change campaign rankings.</p></details>
+      <details class="disclosure"><summary>How to read the ranking, warning and forecast layers</summary><p class="muted">Seasonal historical rank sets the baseline: ranks 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. A current official warning may reinforce or raise a county’s category; the highest applicable tier applies. The 10-day county point forecast is lower-priority and informs outreach timing only; warned counties are considered first, then counties with forecast triggers. Forecasts do not change the historical rank or alert category. Prototype timing triggers are gusts of at least 75 km/h or precipitation of at least 15 mm in a returned period. These are scenario assumptions, not Met Éireann warning criteria or validated outage-risk thresholds. Up to three additional-outreach slots is a scenario assumption. Warning ratios are not added or multiplied. The four-metric equal-weight historical rank is a working assumption, not a validated risk score; rates are station-attributed burden, not household outage probabilities.</p></details>
       <details class="disclosure"><summary>AI explanation for the Campaign Manager</summary><p id="answer" class="answer-copy">No explanation yet. Run a review to see the AI’s summary of the computed decision.</p></details>
       <details class="disclosure"><summary>Live warning details</summary><ul id="operationsWarnings" class="muted"></ul><p id="warningSummary" class="muted"></p></details>
     </section>
@@ -336,14 +339,19 @@
         addText(card,"div",`Baseline category: ${row.baseline_alert_category}`,"muted");
         const tiles = document.createElement("div"); tiles.className = "county-card-metrics";
         const warningLabel = row.current_warning ? row.hazard_summary : "No qualifying warning mapped";
+        const forecast = row.forecast_timing || {};
+        const forecastLabel = forecast.available
+          ? `${forecast.timing}${forecast.trigger_at ? ` · ${formatTime(forecast.trigger_at)}` : ""}`
+          : "Forecast unavailable";
         const tileValues = [
           ["Seasonal rank",`${row.priority_rank} of 26 · 2021–23: ${row.priority_rank_2021_23_sensitivity}`],
           ["Seasonal Fault rate",`${value(row.fault_rate_per_10000_season_meter_years)} / 10,000 meter-years · rank ${row.fault_rate_rank_2021_24}`],
           ["Current warning",warningLabel],
-          ["Outreach action",row.outreach_action]
+          ["10-day forecast timing",forecastLabel]
         ];
         for (const [label,text] of tileValues) { const tile = document.createElement("div"); tile.className = "county-card-metric"; addText(tile,"strong",label); addText(tile,"span",text); tiles.append(tile); }
         card.append(tiles);
+        addText(card,"p",row.outreach_action,"county-card-action");
         const slot = row.campaign_slot ? `Assigned outreach slot ${row.campaign_slot} of ${data.campaign_capacity}` : row.current_warning ? `Warning eligible · not selected within the ${data.campaign_capacity}-slot scenario capacity` : "No live-warning outreach slot assigned";
         addText(card,"p",slot,"county-card-slot");
         const details = document.createElement("details"); details.className = "metric-details";
@@ -351,6 +359,12 @@
         const metrics = [
           ["Category rationale", row.alert_rationale],
           ["Sheet note / caveat", row.notes || "No Sheet note supplied."],
+          ["Forecast signal detail", forecast.signal_reason || "No qualifying forecast timing trigger."],
+          ["Forecast maximum gust", forecast.max_gust_kmh === null || forecast.max_gust_kmh === undefined ? "Not available" : `${value(forecast.max_gust_kmh)} km/h at ${formatTime(forecast.max_gust_at)}`],
+          ["Forecast maximum period precipitation", forecast.max_precipitation_mm === null || forecast.max_precipitation_mm === undefined ? "Not available" : `${value(forecast.max_precipitation_mm)} mm at ${formatTime(forecast.max_precipitation_at)}`],
+          ["Forecast retrieval", `Checked ${formatTime(forecast.checked_at_utc)} · model updated ${formatTime(forecast.updated_at)} · outlook through ${formatTime(forecast.through)} · ${forecast.source || "Met Éireann point forecast"}`],
+          ["Prototype forecast timing rule", "Gust ≥75 km/h or precipitation ≥15 mm in a returned period; scenario thresholds, not official warning criteria or outage-risk thresholds."],
+          ["Outreach allocation", row.allocation_note || "No allocation note returned."],
           ["All-year Fault-rate rank", `${row.all_year_fault_rate_rank_2021_24} of 26 · annual top-five appearances ${row.annual_top5_appearances}/4`],
           ["Interruption-instance rate", `${value(row.instances_per_10000_season_meter_years)} per 10,000 meter-years · rank ${row.instances_rank_2021_24}`],
           ["Events over 72 hours", `${value(row.fault_events_over_72h)} · rank ${row.over72_rank_2021_24}`],
@@ -373,6 +387,9 @@
       const selectedCount = ranked.filter((row) => row.campaign_slot).length;
       const warnings = (data.warnings || []).filter((warning) => warning.valid && warning.qualifying);
       const upgradedCount = ranked.filter((row) => row.alert_category !== row.baseline_alert_category).length;
+      const forecastSoonCount = ranked.filter((row) => row.forecast_timing?.signal_level === 2).length;
+      const forecastLaterCount = ranked.filter((row) => row.forecast_timing?.signal_level === 1).length;
+      const forecastUnavailableCount = ranked.filter((row) => !row.forecast_timing?.available).length;
       const seasonLabel = String(data.season || $("campaignSeason").value).replace(/^./, (c) => c.toUpperCase());
       const snapshot = $("campaignSnapshot"); snapshot.replaceChildren();
       const cards = [
@@ -381,10 +398,11 @@
         ["Active qualifying warnings", String(warnings.length)],
         ["Counties impacted", String(eligibleCount)],
         ["Counties raised by warning", String(upgradedCount)],
-        ["Extra outreach slots assigned", `${selectedCount} of ${value(data.campaign_capacity)}`]
+        ["Forecast timing signals", `${forecastSoonCount} within 72 hours · ${forecastLaterCount} in days 4–10 · ${forecastUnavailableCount} unavailable`],
+        ["Campaign outreach slots assigned", `${selectedCount} of ${value(data.campaign_capacity)}`]
       ];
       for (const [label, text] of cards) { const card = document.createElement("div"); card.className = "snapshot-card"; addText(card,"strong",label); addText(card,"span",text); snapshot.append(card); }
-      addText(snapshot,"p",`Evidence refreshed ${formatTime(data.sources?.checked_at_utc)}. Warning-based counts reflect only qualifying warnings that could be mapped to a county.`,"muted");
+      addText(snapshot,"p",`Warnings and forecast refreshed ${formatTime(data.sources?.checked_at_utc)}; forecast checked ${formatTime(data.sources?.forecast_checked_at_utc)} through ${formatTime(data.sources?.forecast_window_through)}. Warning county counts include only qualifying warnings mapped to the Sheet.`,"muted");
       if (!ranked.some((row) => row.alert_category === selectedCountyCategory)) selectedCountyCategory = "Elevated";
       renderCountyCards(ranked,data);
       const warningList = $("operationsWarnings"); warningList.replaceChildren();
@@ -392,9 +410,9 @@
       if (!warningList.childElementCount) addText(warningList,"li","No current warning details were returned.");
     }
     $("ask").addEventListener("click", async () => {
-      const question = $("question").value.trim() || "Prepare a concise seasonal campaign review for the Campaign Manager: summarize the county priorities, current warning overlay and key limitations.";
+      const question = $("question").value.trim() || "Prepare a concise seasonal campaign review for the Campaign Manager: summarize county priorities, active official warnings, the lower-priority 10-day forecast timing signals, which counties fill the outreach slots, and key limitations.";
       if (!apiUrl || apiUrl.includes("REPLACE_WITH")) { setStatus("operationsStatus","The server endpoint is not configured yet. Add the deployed Worker URL to config.js.",true); return; }
-      $("ask").disabled = true; setStatus("operationsStatus","Reading current warnings and historical evidence…"); $("answer").textContent = "Checking…";
+      $("ask").disabled = true; setStatus("operationsStatus","Reading county evidence, current warnings and 10-day forecasts…"); $("answer").textContent = "Checking…";
       try {
         const response = await fetch(`${apiUrl}/answer`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question, season:$("campaignSeason").value})});
         const data = await response.json(); if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
