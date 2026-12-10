@@ -167,12 +167,6 @@
       <div id="operationsStatus" class="notice" role="status" aria-live="polite">Each review refreshes the county evidence and current warning feed.</div>
       <h3>Campaign snapshot</h3>
       <div id="campaignSnapshot" class="campaign-snapshot" aria-live="polite"><div class="snapshot-card"><strong>Status</strong><span>Run a review to load current evidence</span></div></div>
-      <section class="next-steps-panel" aria-labelledby="nextStepsHeading">
-        <h3 id="nextStepsHeading">AI-supported next steps</h3>
-        <p class="muted">Illustrative campaign workflow. AI could draft and tailor these actions; nothing is sent from this prototype.</p>
-        <div id="nextSteps" class="next-steps-grid" aria-live="polite"><article class="next-step-card"><h4>SMS alert draft</h4><p>Run a review to see the county trigger and suggested audience.</p></article></div>
-        <p class="muted">No subscriber list, consent records, SMS gateway or email service is connected. A Campaign Manager must verify the audience, wording and timing before any real message is sent.</p>
-      </section>
       <div class="county-results-heading"><h3>Explore counties by alert category</h3><span id="countyResultCount" class="muted"></span></div>
       <p class="muted county-results-note">Forecast timing may affect the outreach queue and fill remaining scenario slots after counties with qualifying official warnings. It does not change a county's seasonal rank or alert category.</p>
       <div id="categoryFilters" class="category-filters" role="group" aria-label="Filter counties by alert category"></div>
@@ -180,6 +174,12 @@
       <details class="disclosure"><summary>How to read the ranking, warning and forecast layers</summary><p class="muted">Seasonal historical rank sets the baseline: ranks 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. A current official warning may reinforce or raise a county’s category; the highest applicable tier applies. The 10-day county point forecast is a lower-priority weather-review and outreach-timing prompt; warned counties are considered first. A card is flagged at gusts ≥75 km/h, complete rolling 6-hour rainfall ≥15 mm, or complete rolling 24-hour rainfall ≥25 mm. Forecast review does not change historical rank or category. Rain totals are shown only when the returned intervals cover the full window. These are scenario assumptions, not Met Éireann warning criteria or validated outage-risk thresholds. Up to three additional-outreach slots is a scenario assumption. Warning ratios are not added or multiplied. The four-metric equal-weight historical rank is a working assumption, not a validated risk score; rates are station-attributed burden, not household outage probabilities.</p></details>
       <details class="disclosure"><summary>AI explanation for the Campaign Manager</summary><p id="answer" class="answer-copy">No explanation yet. Run a review to see the AI’s summary of the computed decision.</p></details>
       <details class="disclosure"><summary>Live warning details</summary><ul id="operationsWarnings" class="muted"></ul><p id="warningSummary" class="muted"></p></details>
+      <section class="next-steps-panel" aria-labelledby="nextStepsHeading">
+        <h3 id="nextStepsHeading">Suggested campaign next steps</h3>
+        <p class="muted">Illustrative AI-supported workflow, shown after the evidence review. It can draft and tailor actions; nothing is sent from this prototype.</p>
+        <div id="nextSteps" class="next-steps-grid" aria-live="polite"><article class="next-step-card"><h4>SMS alert draft</h4><p>Run a review to see the county trigger and suggested audience.</p></article></div>
+        <p class="muted">No subscriber list, consent records, SMS gateway or email service is connected. A Campaign Manager must verify the audience, wording and timing before any real message is sent.</p>
+      </section>
     </section>
     <section class="panel">
       <h2>Sources and limits</h2>
@@ -494,4 +494,3 @@
   </script>
 </body>
 </html>
-
