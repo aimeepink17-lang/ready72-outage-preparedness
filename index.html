@@ -58,6 +58,16 @@
     .metric-details dt { color:var(--muted); }
     .metric-details dd { margin:0; font-weight:600; }
     .section-note { padding:12px 14px; border:1px solid #d5e0e8; border-radius:10px; background:#f7fafb; }
+    .campaign-intro { margin:0 0 16px; }
+    .campaign-snapshot { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:14px 0 20px; }
+    .campaign-snapshot > p { grid-column:1 / -1; margin:0; }
+    .snapshot-card { padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:#f7fafb; }
+    .snapshot-card strong { display:block; color:var(--navy); font-size:.8rem; letter-spacing:.03em; text-transform:uppercase; }
+    .snapshot-card span { display:block; margin-top:4px; font-size:1.04rem; font-weight:650; }
+    .disclosure { border:1px solid var(--line); border-radius:9px; padding:11px 14px; margin:14px 0; background:#fbfdfe; }
+    .disclosure summary { cursor:pointer; color:var(--navy); font-weight:700; }
+    .disclosure > :last-child { margin-bottom:0; }
+    .answer-copy { white-space:pre-line; }
     #answer { white-space:pre-line; }
     .alert-tag { display:inline-block; padding:2px 8px; border-radius:999px; font-weight:700; white-space:nowrap; }
     .alert-bau { background:#e9eef2; color:#405466; }
@@ -119,8 +129,7 @@
     </section>
     <section id="operationsPanel" class="panel" role="tabpanel" aria-labelledby="operationsTab" hidden>
       <h2>County outreach decision</h2>
-      <div class="section-note"><p class="muted">All 26 counties are ranked from seasonal historical evidence. A current Met Éireann warning can reinforce or raise a county’s preparedness category; it does not change the underlying historical rank. The prototype shows up to three extra-outreach slots as a scenario assumption. Equal weighting across four historical metrics is also a working assumption, not a validated risk score.</p>
-      <p class="muted">Each review refreshes the county Sheet evidence and current warnings. The AI explains the policy’s result; it does not rank counties or allocate slots. The 10-day forecast informs household advice in Customer advice, while forecast-only conditions do not change the campaign ranking.</p></div>
+      <p class="muted campaign-intro">The Campaign Manager asks Operations to identify counties for seasonal preparedness outreach. This review shows the historical county ranking and how current Met Éireann warnings affect outreach priority, for the manager to assess and approve.</p>
       <label for="campaignSeason">Season to review</label>
       <select id="campaignSeason">
         <option value="current">Current season</option>
@@ -129,15 +138,17 @@
         <option value="summer">Summer (Jun–Aug)</option>
         <option value="autumn">Autumn (Sep–Nov)</option>
       </select>
-      <label for="question">Optional question about the campaign decision</label>
-      <textarea id="question" maxlength="500" placeholder="Leave blank for a concise review of the rankings and current warning overlay." autocomplete="off"></textarea>
-      <button id="ask" type="button">Check the evidence</button>
-      <div id="operationsStatus" class="notice" role="status" aria-live="polite">Ask about the all-county campaign decision. Each request refreshes its historical Sheet inputs and current warning feed.</div>
-      <h3>Recommendation</h3><p id="answer" class="muted">No check has been run yet.</p>
-      <p id="warningSummary" class="muted"></p>
-      <p id="rankingSummary" class="muted"></p>
+      <label for="question">Optional question from the Campaign Manager</label>
+      <textarea id="question" maxlength="500" placeholder="Leave blank for the seasonal campaign review, or ask about a county or warning." autocomplete="off"></textarea>
+      <button id="ask" type="button">Review county priorities</button>
+      <div id="operationsStatus" class="notice" role="status" aria-live="polite">Each review refreshes the county evidence and current warning feed.</div>
+      <h3>Campaign snapshot</h3>
+      <div id="campaignSnapshot" class="campaign-snapshot" aria-live="polite"><div class="snapshot-card"><strong>Status</strong><span>Run a review to load current evidence</span></div></div>
+      <h3>County ranking and outreach</h3>
       <div class="table-wrap"><table class="operations-table"><thead><tr><th>Queue</th><th>County</th><th>Current category<br><span class="muted">Baseline</span></th><th>Extra outreach</th><th>Current warning</th><th>Season rank<br><span class="muted">2021–2023 check</span></th><th>Fault rate<br><span class="muted">per 10,000 meter-years</span></th><th>Outreach guidance</th><th>More metrics</th></tr></thead><tbody id="results"></tbody></table></div>
-      <h3>Current warning details</h3><ul id="operationsWarnings" class="muted"></ul>
+      <details class="disclosure"><summary>How to read the ranking and warning overlay</summary><p class="muted">Seasonal historical rank sets the baseline: ranks 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. A current warning may reinforce or raise a county’s category; the highest applicable tier applies. The prototype shows up to three additional-outreach slots as a scenario assumption. Warning ratios are not added or multiplied. The four-metric equal-weight historical rank is a working assumption, not a validated risk score; rates are station-attributed historical burden, not household outage probabilities. The 10-day forecast informs customer advice but does not change campaign rankings.</p></details>
+      <details class="disclosure"><summary>AI explanation for the Campaign Manager</summary><p id="answer" class="answer-copy">No explanation yet. Run a review to see the AI’s summary of the computed decision.</p></details>
+      <details class="disclosure"><summary>Live warning details</summary><ul id="operationsWarnings" class="muted"></ul><p id="warningSummary" class="muted"></p></details>
     </section>
     <section class="panel">
       <h2>Sources and limits</h2>
@@ -284,8 +295,22 @@
     function renderOperations(data) {
       const answer = String(data.answer || data.deterministic_summary || "No recommendation returned.")
         .replace(/\s-\s+\*\*/g, "\n• ").replace(/\*\*/g, "").replace(/^\s*-\s/gm, "• ");
-      $("answer").textContent = answer; $("answer").classList.remove("muted");
-      $("warningSummary").textContent = data.warning_summary || ""; $("rankingSummary").textContent = data.ranking_summary || "";
+      $("answer").textContent = answer;
+      $("warningSummary").textContent = String(data.warning_summary || "").replace(/\s*Feed cache instruction:.*$/i, "");
+      const ranked = data.ranked_counties || [];
+      const baselineCounts = Object.fromEntries(["Elevated","Watch","Business as usual"].map((label) => [label, ranked.filter((row) => row.baseline_alert_category === label).length]));
+      const eligibleCount = ranked.filter((row) => row.current_warning).length;
+      const selectedCount = ranked.filter((row) => row.campaign_slot).length;
+      const seasonLabel = String(data.season || $("campaignSeason").value).replace(/^./, (c) => c.toUpperCase());
+      const snapshot = $("campaignSnapshot"); snapshot.replaceChildren();
+      const cards = [
+        ["Season reviewed", seasonLabel],
+        ["Baseline categories", `${baselineCounts.Elevated} Elevated · ${baselineCounts.Watch} Watch · ${baselineCounts["Business as usual"]} Business as usual`],
+        ["Counties with qualifying warnings", String(eligibleCount)],
+        ["Extra outreach slots assigned", `${selectedCount} of ${value(data.campaign_capacity)}`]
+      ];
+      for (const [label, text] of cards) { const card = document.createElement("div"); card.className = "snapshot-card"; addText(card,"strong",label); addText(card,"span",text); snapshot.append(card); }
+      addText(snapshot,"p",`Evidence refreshed ${formatTime(data.sources?.checked_at_utc)}. Warning-based counts reflect only qualifying warnings that could be mapped to a county.`,"muted");
       const list = $("results"); list.replaceChildren();
       for (const row of data.ranked_counties || []) {
         const tr = document.createElement("tr");
@@ -326,7 +351,7 @@
       if (!warningList.childElementCount) addText(warningList,"li","No current warning details were returned.");
     }
     $("ask").addEventListener("click", async () => {
-      const question = $("question").value.trim() || "Review the seasonal county outreach ranking, current warning overlay, campaign slots and main caveats. Give a concise summary for the Operations Manager.";
+      const question = $("question").value.trim() || "Prepare a concise seasonal campaign review for the Campaign Manager: summarize the county priorities, current warning overlay and key limitations.";
       if (!apiUrl || apiUrl.includes("REPLACE_WITH")) { setStatus("operationsStatus","The server endpoint is not configured yet. Add the deployed Worker URL to config.js.",true); return; }
       $("ask").disabled = true; setStatus("operationsStatus","Reading current warnings and historical evidence…"); $("answer").textContent = "Checking…";
       try {
