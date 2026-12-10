@@ -63,6 +63,18 @@
         </tbody>
       </table></div>
       <p class="muted">Rates use year-matched CSO electricity-meter counts and are expressed per 10,000 season-adjusted meter-years to compare counties of different sizes. They remain station-location proxies, not household probabilities.</p>
+      <h3>How Operations measures counties</h3>
+      <p>For each county and season, Operations sums the corresponding 2021–2024 measure, divides by year-matched CSO electricity-meter exposure adjusted for that season's share of each calendar year, then multiplies by 10,000. The same denominator is used for all four KPIs.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>KPI</th><th>Numerator / calculation</th><th>What it tells you and its limit</th></tr></thead>
+        <tbody>
+          <tr><td>Fault-event rate</td><td>Mapped Fault rows ÷ season-adjusted meter-years × 10,000.</td><td>Relative recorded fault burden. County is assigned from the station location, not the affected customer's address.</td></tr>
+          <tr><td>Interruption-instance rate</td><td>Sum of reported customers-out across mapped Fault rows ÷ the same denominator × 10,000.</td><td>Repeated event-level interruption instances, not unique people or homes. It can exceed 10,000 because one meter/customer may appear in multiple events.</td></tr>
+          <tr><td>Faults over 72 hours</td><td>Mapped Fault rows with elapsed start-to-finish duration strictly over 72 hours ÷ the same denominator × 10,000.</td><td>Long-duration event burden. It does not show that a household was without supply for the full event duration.</td></tr>
+          <tr><td>Customer-hours-lost rate</td><td>Sum of ESB's <code>CUSTOMER_HOURS_LOST</code> field for mapped Fault rows ÷ the same denominator × 10,000.</td><td>Uses the field as supplied. The FOI release had no data dictionary, so do not infer further definitions or measurement precision.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="muted">The county ranks combine the four descending KPI ranks with equal weight (mean rank; rank 1 is highest). That is a transparent comparison policy, not a validated risk score. About 97.5% of Fault rows were mapped; unresolved/unknown rows are excluded from county rates. County results are station-location proxies, not exact network catchments or household outage probabilities.</p>
       <p class="muted">2024 is retained in the primary ranking as observed evidence from a severe-weather year relevant to preparedness. The separate 2021–2023 sensitivity rank only shows how the order changes without 2024; it does not replace the primary result. Equal weighting and category bands are prototype choices, not a validated risk score.</p>
     </section>
     <section>
@@ -70,7 +82,7 @@
       <ul>
         <li><strong>Official warning:</strong> Current, unexpired Met Éireann wind, rain, thunderstorm or snow/ice warnings can reinforce or raise a county category. The highest applicable tier is used; warning ratios are not added or multiplied.</li>
         <li><strong>10-day forecast review flag:</strong> This is an internal planning prompt, not a Met Éireann warning. A county is flagged when the point forecast reaches gusts ≥75 km/h, rainfall ≥15 mm over a complete rolling 6-hour window, or ≥25 mm over a complete rolling 24-hour window. Review the affected forecast period and county card; use it to prepare or time outreach. It is lower priority than an official warning and never changes historical rank or category.</li>
-        <li><strong>Queue:</strong> Eligible warning counties come first, followed by forecast-only candidates. Within each group, higher final category, nearer forecast window and then historical rank decide order. Up to three candidates is a planning scenario within the same constrained campaign capacity, not three new commitments each time the page is refreshed. Check existing campaign activity before acting; the Campaign Manager approves changes.</li>
+        <li><strong>Allocation:</strong> At quarter start, three baseline packages go to the highest seasonal ranks. They stay assigned during the quarter. A qualifying warning outside those counties may use one of up to two reserve packages; a forecast review within 72 hours may use a remaining reserve after warning candidates. A days 4–10 signal only stages draft content for a later recheck. The tool never displaces a baseline county automatically. If reserve demand exceeds two, it shows the remaining counties as overflow so the Campaign Manager can choose whether to approve an exceptional change.</li>
       </ul>
       <p class="muted"><strong>Rehearsal overrides:</strong> Any temporary warning or capacity override is labelled “REHEARSAL · simulated” on the county card and in warning details. It is not a current Met Éireann warning. Clear both override cells after the paired test.</p>
       <p class="callout"><strong>No review flag does not mean no weather concern.</strong> These are scenario thresholds, not Met Éireann warning criteria or outage-risk thresholds. Rain totals are calculated only where the returned forecast intervals fully cover the rolling window; incomplete windows are shown as unavailable, not zero. Forecast detail varies by location and becomes less certain farther out. Official warnings remain separate and authoritative. Check <a href="https://www.met.ie/weather-warnings" target="_blank" rel="noopener">official warnings</a> and the <a href="https://www.met.ie/forecast-explained" target="_blank" rel="noopener">latest forecast</a>.</p>
@@ -78,7 +90,8 @@
     </section>
     <section>
       <h2>4. Use suggested next steps responsibly</h2>
-      <p>The tool may suggest an AI-drafted, warning-specific SMS for opted-in users in up to three top-priority High Alert counties, plus a matching email with preparedness tips and official links. Forecast signals may provide earlier drafting time.</p>
+      <p>One enhanced-outreach package is a small, defined campaign sprint: (1) prepare a county-specific 72-hour preparedness message, (2) distribute it through READY72 and agreed local partners, and (3) review reach and update the message after conditions change. It is not a promise of emergency response or grid repair. Three planned packages reflect scarce campaign staff, partner coordination and communications capacity; up to two reserve packages cover emerging conditions. Actual staffing and budget were not supplied, so 3 + 2 is a transparent scenario assumption, not measured capacity. Every county still has routine guidance.</p>
+      <p>The tool suggests (but does not send) a county-specific SMS and matching email draft. The Campaign Manager decides whether to approve any reserve package, recipients, wording, timing and partner distribution. Operations verifies the warning, forecast and campaign activity first. No contact list, consent records, SMS/email service, sending function or completed-outreach log is connected.</p>
       <p><strong>Operations verifies</strong> the warning, county mapping, forecast update and recipient consent. <strong>The Campaign Manager approves</strong> the audience, wording and timing. These are planning examples: no contact list, consent records, SMS/email service or sending function is connected.</p>
     </section>
     <section>
