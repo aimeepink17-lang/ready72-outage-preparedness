@@ -6,7 +6,8 @@ const MAX_AI_CALLS = 100;
 const FORECAST_HORIZON_HOURS = 240;
 const FORECAST_SOON_HOURS = 72;
 const FORECAST_PLANNING_GUST_KMH = 75;
-const FORECAST_PLANNING_PRECIP_MM = 15;
+const FORECAST_PLANNING_RAIN_6H_MM = 15;
+const FORECAST_PLANNING_RAIN_24H_MM = 25;
 const SUPPORTED_LEVELS = new Set(["yellow", "orange", "red"]);
 const HAZARDS = new Map([
   ["wind", "wind"], ["rain", "rain"], ["thunderstorm", "thunderstorm"],
@@ -219,7 +220,9 @@ export function parseForecastXml(xml, receivedAt) {
   const timePattern = /<(?:[\w.-]+:)?time\b([^>]*)>([\s\S]*?)<\/(?:[\w.-]+:)?time\s*>/gi;
   for (const match of String(xml || "").matchAll(timePattern)) {
     const time = xmlAttributes(match[1]);
-    const validAt = time.to || time.from || "";
+    const from = time.from || time.to || "";
+    const to = time.to || time.from || "";
+    const validAt = to;
     const epoch = Date.parse(validAt);
     if (!Number.isFinite(epoch) || epoch < receivedAt - 60 * 60 * 1000) continue;
     const body = match[2];
@@ -228,26 +231,18 @@ export function parseForecastXml(xml, receivedAt) {
     const gust = Number(xmlTagAttributes(body, "windGust").mps);
     const precipitation = Number(xmlTagAttributes(body, "precipitation").value);
     const symbol = xmlTagAttributes(body, "symbol");
-    const period = grouped.get(validAt) || { valid_at: validAt, from: validAt, to: validAt,
+    const period = grouped.get(`${from}|${to}`) || { valid_at: validAt, from, to,
       temperature_c: null, wind_kmh: null, wind_gust_kmh: null, precipitation_mm: null, conditions: null };
     if (Number.isFinite(temperature)) period.temperature_c = temperature;
     if (Number.isFinite(wind)) period.wind_kmh = Math.round(wind * 3.6 * 10) / 10;
     if (Number.isFinite(gust)) period.wind_gust_kmh = Math.round(gust * 3.6 * 10) / 10;
     if (Number.isFinite(precipitation)) period.precipitation_mm = precipitation;
     if (symbol.name || symbol.id) period.conditions = symbol.name || symbol.id;
-    grouped.set(validAt, period);
+    grouped.set(`${from}|${to}`, period);
   }
   const sorted = [...grouped.values()].sort((a, b) => Date.parse(a.valid_at) - Date.parse(b.valid_at));
-  const periods = [];
-  let lastBucket = null;
-  for (const period of sorted) {
-    const bucket = Math.floor(Date.parse(period.valid_at) / (6 * 60 * 60 * 1000));
-    if (bucket === lastBucket) continue;
-    lastBucket = bucket;
-    periods.push(period);
-  }
-  if (!periods.length) throw new Error("Met Eireann forecast response contained no usable forecast periods");
-  return periods.slice(0, 40);
+  if (!sorted.length) throw new Error("Met Eireann forecast response contained no usable forecast periods");
+  return sorted.slice(0, 120);
 }
 
 export async function loadForecast(point, now, env = {}) {
@@ -285,39 +280,76 @@ function forecastPoint(body, county) {
   return { ...point, basis: `approximate ${county} county reference point` };
 }
 
+function maxRainWindow(periods, windowHours, now, horizonEnd) {
+  const intervals = periods.map((period) => ({
+    start: Date.parse(period.from || ""),
+    end: Date.parse(period.to || period.valid_at || ""),
+    rain: Number(period.precipitation_mm),
+    period
+  })).filter((item) => item.period.precipitation_mm !== null && item.period.precipitation_mm !== undefined && item.period.precipitation_mm !== "" && Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start && Number.isFinite(item.rain))
+    .sort((a, b) => a.start - b.start);
+  let best = null;
+  const toleranceMs = 60 * 1000;
+  for (const last of intervals) {
+    const end = last.end;
+    const start = end - windowHours * 60 * 60 * 1000;
+    if (end < now || end > horizonEnd || start < now - toleranceMs) continue;
+    let cursor = start;
+    let total = 0;
+    let complete = true;
+    for (const interval of intervals) {
+      if (interval.end <= start + toleranceMs || interval.start >= end - toleranceMs) continue;
+      if (Math.abs(interval.start - cursor) > toleranceMs || interval.end > end + toleranceMs) { complete = false; break; }
+      cursor = interval.end;
+      total += interval.rain;
+      if (Math.abs(cursor - end) <= toleranceMs) break;
+    }
+    if (!complete || Math.abs(cursor - end) > toleranceMs) continue;
+    if (!best || total > best.mm) best = { mm: Math.round(total * 10) / 10, from: new Date(start).toISOString(), to: new Date(end).toISOString() };
+  }
+  return best;
+}
+
 function summarizeCampaignForecast(forecast, now) {
+  const horizonEnd = now + FORECAST_HORIZON_HOURS * 60 * 60 * 1000;
   const periods = (forecast?.periods || []).filter((period) => {
-    const time = Date.parse(period.valid_at || period.from || "");
-    return Number.isFinite(time) && time >= now && time <= now + FORECAST_HORIZON_HOURS * 60 * 60 * 1000;
+    const time = Date.parse(period.to || period.valid_at || period.from || "");
+    return Number.isFinite(time) && time >= now - 60 * 60 * 1000 && time <= horizonEnd;
   }).sort((a, b) => Date.parse(a.valid_at || a.from) - Date.parse(b.valid_at || b.from));
   if (!periods.length) return { available: false, timing: "Forecast unavailable", signal_level: 0, signal_reason: forecast?.error || "No usable county forecast periods were returned.", checked_at_utc: forecast?.checkedAt || null, source: forecast?.source || FORECAST_URL };
-  const maxima = (key) => periods.filter((period) => Number.isFinite(Number(period[key]))).reduce((best, period) => !best || Number(period[key]) > Number(best[key]) ? period : best, null);
+  const maxima = (key) => periods.filter((period) => period[key] !== null && period[key] !== undefined && period[key] !== "" && Number.isFinite(Number(period[key]))).reduce((best, period) => !best || Number(period[key]) > Number(best[key]) ? period : best, null);
   const maxGust = maxima("wind_gust_kmh");
   const maxPrecip = maxima("precipitation_mm");
-  const trigger = periods.find((period) => Number(period.wind_gust_kmh) >= FORECAST_PLANNING_GUST_KMH || Number(period.precipitation_mm) >= FORECAST_PLANNING_PRECIP_MM);
-  if (!trigger) return {
-    available: true, timing: "No planning trigger", signal_level: 0, signal_reason: "No returned period met the prototype gust or precipitation threshold.",
+  const rain6h = maxRainWindow(periods, 6, now, horizonEnd);
+  const rain24h = maxRainWindow(periods, 24, now, horizonEnd);
+  const triggers = [];
+  for (const period of periods) {
+    if (period.wind_gust_kmh !== null && period.wind_gust_kmh !== undefined && Number(period.wind_gust_kmh) >= FORECAST_PLANNING_GUST_KMH) triggers.push({ type: "gust", at: period.from || period.valid_at || period.to, value: Number(period.wind_gust_kmh), reason: `gust ${Number(period.wind_gust_kmh).toLocaleString()} km/h` });
+  }
+  if (rain6h && rain6h.mm >= FORECAST_PLANNING_RAIN_6H_MM) triggers.push({ type: "rain_6h", at: rain6h.from, value: rain6h.mm, reason: `${rain6h.mm.toLocaleString()} mm rain over 6 hours (${rain6h.from} to ${rain6h.to})` });
+  if (rain24h && rain24h.mm >= FORECAST_PLANNING_RAIN_24H_MM) triggers.push({ type: "rain_24h", at: rain24h.from, value: rain24h.mm, reason: `${rain24h.mm.toLocaleString()} mm rain over 24 hours (${rain24h.from} to ${rain24h.to})` });
+  triggers.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const trigger = triggers[0];
+  const shared = {
+    available: true,
+    weather_review: Boolean(trigger),
+    review_reasons: triggers.map(({ type, at, value, reason }) => ({ type, at, value, reason })),
     max_gust_kmh: maxGust ? Number(maxGust.wind_gust_kmh) : null, max_gust_at: maxGust?.valid_at || maxGust?.from || null,
     max_precipitation_mm: maxPrecip ? Number(maxPrecip.precipitation_mm) : null, max_precipitation_at: maxPrecip?.valid_at || maxPrecip?.from || null,
+    max_rain_6h_mm: rain6h?.mm ?? null, max_rain_6h_from: rain6h?.from ?? null, max_rain_6h_to: rain6h?.to ?? null,
+    max_rain_24h_mm: rain24h?.mm ?? null, max_rain_24h_from: rain24h?.from ?? null, max_rain_24h_to: rain24h?.to ?? null,
     through: periods.at(-1)?.to || periods.at(-1)?.valid_at || periods.at(-1)?.from || null,
     checked_at_utc: forecast?.checkedAt || null, updated_at: forecast?.updatedAt || null, source: forecast?.source || FORECAST_URL
   };
-  const triggerTime = Date.parse(trigger.valid_at || trigger.from);
+  if (!trigger) return { ...shared, timing: "No weather review trigger", signal_level: 0, signal_reason: "No complete forecast interval met the prototype gust or rolling-rain review thresholds." };
+  const triggerTime = Date.parse(trigger.at);
   const hoursAhead = Math.max(0, (triggerTime - now) / (60 * 60 * 1000));
-  const gustTriggered = Number(trigger.wind_gust_kmh) >= FORECAST_PLANNING_GUST_KMH;
-  const rainTriggered = Number(trigger.precipitation_mm) >= FORECAST_PLANNING_PRECIP_MM;
-  const drivers = [];
-  if (gustTriggered) drivers.push(`gust ${Number(trigger.wind_gust_kmh).toLocaleString()} km/h`);
-  if (rainTriggered) drivers.push(`precipitation ${Number(trigger.precipitation_mm).toLocaleString()} mm in a returned period`);
   return {
+    ...shared,
     available: true, timing: hoursAhead <= FORECAST_SOON_HOURS ? "Within 72 hours" : "Days 4–10",
-    signal_level: hoursAhead <= FORECAST_SOON_HOURS ? 2 : 1, signal_reason: `${drivers.join(" and ")} at ${trigger.valid_at || trigger.from}`,
-    trigger_at: trigger.valid_at || trigger.from, trigger_gust_kmh: gustTriggered ? Number(trigger.wind_gust_kmh) : null,
-    trigger_precipitation_mm: rainTriggered ? Number(trigger.precipitation_mm) : null,
-    max_gust_kmh: maxGust ? Number(maxGust.wind_gust_kmh) : null, max_gust_at: maxGust?.valid_at || maxGust?.from || null,
-    max_precipitation_mm: maxPrecip ? Number(maxPrecip.precipitation_mm) : null, max_precipitation_at: maxPrecip?.valid_at || maxPrecip?.from || null,
-    through: periods.at(-1)?.to || periods.at(-1)?.valid_at || periods.at(-1)?.from || null,
-    checked_at_utc: forecast?.checkedAt || null, updated_at: forecast?.updatedAt || null, source: forecast?.source || FORECAST_URL
+    signal_level: hoursAhead <= FORECAST_SOON_HOURS ? 2 : 1,
+    signal_reason: `${triggers.map((item) => item.reason).join("; ")} · review window ends ${trigger.at}`,
+    trigger_at: trigger.at
   };
 }
 
@@ -574,7 +606,7 @@ function deterministicDecision(rows, seasonalRows, warnings, checkedAt, question
     ? `${liveRelevant.length} qualifying Met Eireann warning(s) are active or issued and unexpired. ${eligible.length} county or counties match the Sheet.`
     : (unmapped.length ? "A relevant current warning was found, but its county area could not be matched. The full historical ranking is still shown; check Met Eireann directly for its coverage." : "No qualifying outage-relevant warning is currently issued and unexpired. Show routine 72-hour preparedness advice; the full historical ranking remains available for planning.");
   const warningSummary = `${summary} Checked ${checkedAt}. Feed cache instruction: ${cacheControl}.`;
-  const rankingSummary = `${season[0].toUpperCase()}${season.slice(1)} view: historical priority remains the equal-weight mean of four 2021–2024 seasonal metric ranks, with 2021–2023 sensitivity and every component shown. Baseline alert bands use seasonal rank: 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. Current hazard and warning colour can reinforce or raise each county's category; the highest applicable tier wins, without adding warning ratios. The live outreach queue orders by alert category, warning status, forecast window, then historical rank. ${campaignCapacity.effective} campaign slot(s) are available${campaignCapacity.overridden ? " (resource override rehearsal active)" : " (prototype assumption)"}; counties with qualifying official warnings are considered first; remaining slots may go to counties with forecast timing triggers. Historical rank is not a probability.`;
+  const rankingSummary = `${season[0].toUpperCase()}${season.slice(1)} view: historical priority remains the equal-weight mean of four 2021–2024 seasonal metric ranks, with 2021–2023 sensitivity and every component shown. Baseline alert bands use seasonal rank: 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. Current hazard and warning colour can reinforce or raise each county's category; the highest applicable tier wins, without adding warning ratios. The live outreach queue orders by alert category, warning status, forecast review window, then historical rank. ${campaignCapacity.effective} campaign slot(s) are available${campaignCapacity.overridden ? " (resource override rehearsal active)" : " (prototype assumption)"}; counties with qualifying official warnings are considered first; remaining slots may go to counties with forecast weather-review flags. Historical rank is not a probability.`;
   const inScope = !/\b(my (house|home|address)|which household|probability that i|will i lose power|exact customer|specific home)\b/i.test(question);
   let deterministicSummary;
   if (!inScope) deterministicSummary = "This county-level dataset cannot estimate an individual household's outage probability or identify a specific home. Use official ESB outage information for reported outages.";
@@ -614,7 +646,7 @@ async function applyCampaignForecasts(decision, now, env = {}) {
     const outreachAction = row.current_warning
       ? row.outreach_action
       : (row.forecast_timing?.signal_level || 0) > 0
-        ? `Lower-priority forecast timing prompt (${row.forecast_timing.timing}); prepare outreach and recheck official warnings.`
+        ? `Lower-priority weather review (${row.forecast_timing.timing}); prepare outreach and recheck official warnings.`
         : row.outreach_action;
     const allocationNote = campaignSlot
       ? row.current_warning
@@ -634,18 +666,18 @@ async function applyCampaignForecasts(decision, now, env = {}) {
   const later = decision.ranked_counties.filter((row) => row.forecast_timing?.signal_level === 1).length;
   const unavailable = decision.ranked_counties.filter((row) => !row.forecast_timing?.available).length;
   const firstForecast = decision.ranked_counties.find((row) => row.forecast_timing?.checked_at_utc)?.forecast_timing;
-  decision.forecast_summary = `${soon} county forecast(s) meet a planning trigger within 72 hours; ${later} meet one in days 4–10; ${unavailable} county forecast(s) unavailable. Forecast signals are lower-priority outreach timing prompts, do not change baseline ranks or alert categories, and are not outage probabilities.`;
+  decision.forecast_summary = `${soon} county forecast(s) have weather-review flags within 72 hours; ${later} have one in days 4–10; ${unavailable} county forecast(s) unavailable. Forecast review is a lower-priority outreach timing prompt, does not change baseline ranks or alert categories, and is not an outage probability.`;
   decision.forecast_checked_at_utc = firstForecast?.checked_at_utc || null;
   decision.forecast_window_through = decision.ranked_counties.map((row) => row.forecast_timing?.through).filter(Boolean).sort().at(-1) || null;
   decision.forecast_url = FORECAST_URL;
-  const triggerPolicy = `Prototype forecast timing triggers: forecast gust at least ${FORECAST_PLANNING_GUST_KMH} km/h or precipitation at least ${FORECAST_PLANNING_PRECIP_MM} mm in a returned period. These are scenario thresholds, not Met Eireann warning criteria or validated outage-risk thresholds. Longer-range forecast detail is less certain and should be rechecked as it updates.`;
+  const triggerPolicy = `Prototype weather-review thresholds: forecast gust at least ${FORECAST_PLANNING_GUST_KMH} km/h, rainfall at least ${FORECAST_PLANNING_RAIN_6H_MM} mm over a complete rolling 6-hour window, or at least ${FORECAST_PLANNING_RAIN_24H_MM} mm over a complete rolling 24-hour window. A qualifying forecast adds a review flag and lower-priority timing prompt only; it does not change county rank/category and is not an official warning or validated outage-risk threshold. Longer-range details are less certain and should be rechecked as they update.`;
   decision.ranking_summary = decision.ranking_summary
     .replace("The live outreach queue orders by alert category, then historical rank.", "The live outreach queue orders by alert category, then qualifying official warning, then forecast window, then historical rank.")
     .replace("eligible warned counties fill them in queue order.", "counties with qualifying official warnings are considered first; remaining slots may go to counties with forecast timing triggers.");
   decision.ranking_summary += ` The county-centroid 10-day point forecast is a lower-priority timing factor. A forecast does not change the seasonal rank or alert category. ${triggerPolicy}`;
   decision.deterministic_summary = decision.deterministic_summary
-    .replace("eligible warned counties fill them in queue order.", "warned counties are considered first and remaining slots may go to forecast-triggered counties.")
-    .replace("eligible warned counties fill them in queue order", "warned counties are considered first and remaining slots may go to forecast-triggered counties")
+    .replace("eligible warned counties fill them in queue order.", "warned counties are considered first and remaining slots may go to counties with forecast weather-review flags.")
+    .replace("eligible warned counties fill them in queue order", "warned counties are considered first and remaining slots may go to counties with forecast weather-review flags")
     + ` ${decision.forecast_summary} ${triggerPolicy}`;
   return decision;
 }
@@ -762,7 +794,7 @@ async function aiExplanation(decision, env) {
     return { text: decision.deterministic_summary, status: "AI explanation unavailable: usage limit could not be checked; deterministic result shown." };
   }
   const model = env.OPENAI_MODEL || "gpt-6-luna";
-  const system = `You explain a READY72 preparedness outreach decision. Never calculate, alter, or reorder rates, alert categories, or campaign slots; the deterministic policy has already assigned all 26 counties. Use only its facts. Respect and mention relevant row-level Sheet notes and constraints when explaining a county. Summarize the selected season, baseline category, live warning category, lower-priority 10-day forecast timing, and which counties fill the stated capacity. Official warning counties take precedence over forecast-only candidates. Forecasts can affect timing and queue/slot selection after warning and category priorities, but never change historical rank or alert category. Forecast thresholds are transparent prototype assumptions, not official warning criteria or validated outage-risk thresholds. Explain that warning severity and hazard may reinforce or raise a category, but warning ratios are not multiplied or added. State that historical rates are station-attributed descriptive burden, not household probability. Weather warnings are not outages and overlap is not causation. If asked for individual household risk, exact affected customers, outage cause, grid investment, flooding, or other unsupported content, say the data cannot answer. Keep the answer concise. Mention warning and forecast retrieval time and named sources when relevant.`;
+  const system = `You explain a READY72 preparedness outreach decision. Never calculate, alter, or reorder rates, alert categories, or campaign slots; the deterministic policy has already assigned all 26 counties. Use only its facts. Respect and mention relevant row-level Sheet notes and constraints when explaining a county. Summarize the selected season, baseline category, live warning category, lower-priority 10-day forecast weather-review flags, and which counties fill the stated capacity. Official warning counties take precedence over forecast-review candidates. Forecast thresholds are transparent scenario assumptions: gust at least 75 km/h, complete rolling 6-hour rainfall at least 15 mm, or complete rolling 24-hour rainfall at least 25 mm. A forecast review can affect timing and queue/slot selection after warning and category priorities, but never changes historical rank or alert category; it is not an official warning or validated outage-risk threshold. Explain that warning severity and hazard may reinforce or raise a category, but warning ratios are not multiplied or added. State that historical rates are station-attributed descriptive burden, not household probability. Weather warnings are not outages and overlap is not causation. If asked for individual household risk, exact affected customers, outage cause, grid investment, flooding, or other unsupported content, say the data cannot answer. Keep the answer concise. Mention warning and forecast retrieval time and named sources when relevant.`;
   const payload = {
     model,
     input: [
@@ -778,7 +810,7 @@ async function aiExplanation(decision, env) {
         deterministic_recommendation: decision.deterministic_summary,
         warning_summary: decision.warning_summary,
         ranking_summary: decision.ranking_summary,
-        policy: "Show all 26 counties. Baseline alert category uses the selected season's historical composite rank: 1–7 Elevated, 8–19 Watch, 20–26 Business as usual. A valid county warning may reinforce or raise the category using hazard and official colour; use the highest applicable tier and never add ratios. Wind Yellow is Elevated; Wind Orange/Red High alert. Rain/Thunderstorm/Snow-Ice Yellow is Watch, Orange Elevated, Red High alert; mark sparse or absent historical evidence. A forecast never changes a historical rank or alert category. It is a lower-priority timing factor and may fill campaign slots only after counties with qualifying official warnings. Prototype forecast triggers are gust >=75 km/h or precipitation >=15 mm in a returned period; they are not warning criteria or validated outage-risk thresholds. Category labels are preparedness outreach levels, not outage probability. A prototype capacity of 3 additional-outreach county slots is allocated to warned counties first, then forecast-triggered counties; queue orders follow category, warning, forecast window, then seasonal rank. Keep the original 1–26 seasonal composite rank visible and unchanged; a human approves action."
+        policy: "Show all 26 counties. Baseline alert category uses the selected season's historical composite rank: 1–7 Elevated, 8–19 Watch, 20–26 Business as usual. A valid county warning may reinforce or raise the category using hazard and official colour; use the highest applicable tier and never add ratios. Wind Yellow is Elevated; Wind Orange/Red High alert. Rain/Thunderstorm/Snow-Ice Yellow is Watch, Orange Elevated, Red High alert; mark sparse or absent historical evidence. A forecast never changes a historical rank or alert category. It is a lower-priority timing factor and may fill campaign slots only after counties with qualifying official warnings. Flag weather review for gust >=75 km/h, complete rolling 6-hour rainfall >=15 mm, or complete rolling 24-hour rainfall >=25 mm. These scenario thresholds are not official warning criteria or validated outage-risk thresholds. Category labels are preparedness outreach levels, not outage probability. A prototype capacity of 3 additional-outreach county slots is allocated to warned counties first, then forecast-review counties; queue orders follow category, warning, forecast window, then seasonal rank. Keep the original 1–26 seasonal composite rank visible and unchanged; a human approves action."
       }) }] }
     ],
     max_output_tokens: 500,
