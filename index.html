@@ -33,12 +33,31 @@
     .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; }
     .card { border:1px solid var(--line); border-radius:10px; padding:14px; background:#fbfdfe; }
     .card strong { color:var(--navy); }
-    #customerAdvice,#warningsList,#results { margin:0; padding-left:20px; }
+    #customerAdvice,#warningsList { margin:0; padding-left:20px; }
     li { margin:0 0 9px; }
     table { width:100%; border-collapse:collapse; font-size:.9rem; }
-    th,td { text-align:left; border-bottom:1px solid var(--line); padding:8px; vertical-align:top; }
-    th { color:var(--navy); }
-    .table-wrap { overflow-x:auto; }
+    th,td { text-align:left; border-bottom:1px solid var(--line); padding:9px 10px; vertical-align:top; }
+    th { color:var(--navy); background:#f3f7f9; font-size:.82rem; line-height:1.35; }
+    .table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:10px; }
+    .table-wrap table { margin:0; }
+    .table-wrap tbody tr:nth-child(even) { background:#f9fbfc; }
+    .operations-table { min-width:1280px; table-layout:fixed; }
+    .operations-table th:nth-child(1) { width:54px; }
+    .operations-table th:nth-child(2) { width:100px; }
+    .operations-table th:nth-child(3) { width:160px; }
+    .operations-table th:nth-child(4) { width:155px; }
+    .operations-table th:nth-child(5) { width:170px; }
+    .operations-table th:nth-child(6) { width:145px; }
+    .operations-table th:nth-child(7) { width:130px; }
+    .operations-table th:nth-child(8) { width:255px; }
+    .operations-table th:nth-child(9) { width:120px; }
+    .operations-table td { overflow-wrap:anywhere; }
+    .operations-table td:nth-child(1), .operations-table td:nth-child(2) { white-space:nowrap; }
+    .metric-details summary { color:#075f78; cursor:pointer; font-weight:650; }
+    .metric-details dl { display:grid; grid-template-columns:minmax(150px,1fr) minmax(100px,1fr); gap:5px 12px; min-width:340px; margin:10px 0 2px; font-size:.85rem; }
+    .metric-details dt { color:var(--muted); }
+    .metric-details dd { margin:0; font-weight:600; }
+    .section-note { padding:12px 14px; border:1px solid #d5e0e8; border-radius:10px; background:#f7fafb; }
     .alert-tag { display:inline-block; padding:2px 8px; border-radius:999px; font-weight:700; white-space:nowrap; }
     .alert-bau { background:#e9eef2; color:#405466; }
     .alert-watch { background:#fff3d4; color:#795400; }
@@ -99,8 +118,8 @@
     </section>
     <section id="operationsPanel" class="panel" role="tabpanel" aria-labelledby="operationsTab" hidden>
       <h2>County outreach decision</h2>
-      <p class="muted">Every county receives a seasonal baseline category (ranks 1–7 Elevated, 8–19 Watch, 20–26 Business as usual). Current Met Éireann warning type and colour can reinforce or raise that category; High alert is the maximum. All 26 remain visible with the historical rank unchanged. The prototype allocates up to three additional-outreach slots to warned counties, ordered by alert category and then historical rank. Three slots is a scenario assumption. The four-metric equal-weight historical rank is a working assumption, not a validated risk score.</p>
-      <p class="muted">Operations Manager questions refresh the county and seasonal Sheet evidence, current Met Éireann warnings and archived warning comparisons. The model explains the computed decision; it does not rank or allocate. The 10-day forecast appears in Customer advice and can guide household planning, but forecast-only conditions do not raise campaign categories or alter the historical county order.</p>
+      <div class="section-note"><p class="muted">All 26 counties are ranked from seasonal historical evidence. A current Met Éireann warning can reinforce or raise a county’s preparedness category; it does not change the underlying historical rank. The prototype shows up to three extra-outreach slots as a scenario assumption. Equal weighting across four historical metrics is also a working assumption, not a validated risk score.</p>
+      <p class="muted">Each review refreshes the county Sheet evidence and current warnings. The AI explains the policy’s result; it does not rank counties or allocate slots. The 10-day forecast informs household advice in Customer advice, while forecast-only conditions do not change the campaign ranking.</p></div>
       <label for="campaignSeason">Season to review</label>
       <select id="campaignSeason">
         <option value="current">Current season</option>
@@ -109,14 +128,14 @@
         <option value="summer">Summer (Jun–Aug)</option>
         <option value="autumn">Autumn (Sep–Nov)</option>
       </select>
-      <label for="question">Ask about the campaign decision</label>
-      <textarea id="question" maxlength="500" placeholder="For example: Explain the seasonal ranking and current warning overlay." autocomplete="off"></textarea>
+      <label for="question">Optional question about the campaign decision</label>
+      <textarea id="question" maxlength="500" placeholder="Leave blank for a concise review of the rankings and current warning overlay." autocomplete="off"></textarea>
       <button id="ask" type="button">Check the evidence</button>
       <div id="operationsStatus" class="notice" role="status" aria-live="polite">Ask about the all-county campaign decision. Each request refreshes its historical Sheet inputs and current warning feed.</div>
       <h3>Recommendation</h3><p id="answer" class="muted">No check has been run yet.</p>
       <p id="warningSummary" class="muted"></p>
       <p id="rankingSummary" class="muted"></p>
-      <div class="table-wrap"><table><thead><tr><th>Outreach queue</th><th>County</th><th>Alert category (baseline)</th><th>Campaign slot</th><th>Why this category</th><th>Sheet note / row caveat</th><th>Current warning</th><th>Historical seasonal rank / 2021–2023 sensitivity</th><th>Season Fault rate / rank</th><th>All-year Fault-rate rank / annual top five</th><th>Interruption-instance rate / rank</th><th>&gt;72-hour events / rank</th><th>Customer-hours rate / rank</th><th>Outreach message</th></tr></thead><tbody id="results"></tbody></table></div>
+      <div class="table-wrap"><table class="operations-table"><thead><tr><th>Queue</th><th>County</th><th>Current category<br><span class="muted">Baseline</span></th><th>Extra outreach</th><th>Current warning</th><th>Season rank<br><span class="muted">2021–2023 check</span></th><th>Fault rate<br><span class="muted">per 10,000 meter-years</span></th><th>Outreach guidance</th><th>More metrics</th></tr></thead><tbody id="results"></tbody></table></div>
       <h3>Current warning details</h3><ul id="operationsWarnings" class="muted"></ul>
     </section>
     <section class="panel">
@@ -270,33 +289,41 @@
         const warningLabel = row.current_warning ? row.hazard_summary : "No qualifying warning mapped";
         const category = document.createElement("span");
         category.className = `alert-tag ${row.alert_level === 3 ? "alert-high" : row.alert_level === 2 ? "alert-elevated" : row.alert_level === 1 ? "alert-watch" : "alert-bau"}`;
-        category.textContent = `${row.alert_category} (baseline ${row.baseline_alert_category})`;
+        category.textContent = row.alert_category;
         const slot = row.campaign_slot ? `Slot ${row.campaign_slot} of ${data.campaign_capacity}` : row.current_warning ? `Not selected · ${data.campaign_capacity}-slot capacity` : "No live-warning slot";
-        const cells = [row.outreach_queue_rank, row.county, category, slot, row.alert_rationale, row.notes || "No Sheet note supplied.", warningLabel,
-          `${row.priority_rank} of 26 (mean rank ${value(row.priority_mean_component_rank)}); 2021–2023: ${row.priority_rank_2021_23_sensitivity} of 26`,
-          `${value(row.fault_rate_per_10000_season_meter_years)} (component rank ${row.fault_rate_rank_2021_24})`,
-          `${row.all_year_fault_rate_rank_2021_24} of 26; top five ${row.annual_top5_appearances}/4 years`,
-          `${value(row.instances_per_10000_season_meter_years)} per 10,000 (rank ${row.instances_rank_2021_24})`,
-          `${value(row.fault_events_over_72h)} events (rank ${row.over72_rank_2021_24})`,
-          `${value(row.customer_hours_rate_per_10000_season_meter_years)} per 10,000 (rank ${row.customer_hours_rank_2021_24})`,
-          row.outreach_action];
-        for (const cell of cells) { const td = document.createElement("td"); if (cell instanceof Node) td.append(cell); else td.textContent = cell; tr.append(td); }
+        const cells = [row.outreach_queue_rank, row.county];
+        for (const cell of cells) { const td = document.createElement("td"); td.textContent = cell; tr.append(td); }
+        const categoryCell = document.createElement("td"); categoryCell.append(category);
+        const baseline = document.createElement("div"); baseline.className = "muted"; baseline.textContent = `Baseline: ${row.baseline_alert_category}`; categoryCell.append(baseline); tr.append(categoryCell);
+        const slotCell = document.createElement("td"); slotCell.textContent = slot; tr.append(slotCell);
+        const warningCell = document.createElement("td"); warningCell.textContent = warningLabel; tr.append(warningCell);
+        const rankCell = document.createElement("td"); rankCell.textContent = `${row.priority_rank} of 26`;
+        const sensitivity = document.createElement("div"); sensitivity.className = "muted"; sensitivity.textContent = `2021–23: ${row.priority_rank_2021_23_sensitivity} of 26`; rankCell.append(sensitivity); tr.append(rankCell);
+        const rateCell = document.createElement("td"); rateCell.textContent = `${value(row.fault_rate_per_10000_season_meter_years)} · rank ${row.fault_rate_rank_2021_24}`; tr.append(rateCell);
+        const actionCell = document.createElement("td"); actionCell.textContent = row.outreach_action; tr.append(actionCell);
+        const detailsCell = document.createElement("td");
+        const details = document.createElement("details"); details.className = "metric-details";
+        const summary = document.createElement("summary"); summary.textContent = "View metrics"; details.append(summary);
+        const metrics = [
+          ["Category rationale", row.alert_rationale],
+          ["Sheet note / caveat", row.notes || "No Sheet note supplied."],
+          ["All-year Fault-rate rank", `${row.all_year_fault_rate_rank_2021_24} of 26 · annual top-five appearances ${row.annual_top5_appearances}/4`],
+          ["Interruption-instance rate", `${value(row.instances_per_10000_season_meter_years)} per 10,000 meter-years · rank ${row.instances_rank_2021_24}`],
+          ["Events over 72 hours", `${value(row.fault_events_over_72h)} · rank ${row.over72_rank_2021_24}`],
+          ["Customer-hours rate", `${value(row.customer_hours_rate_per_10000_season_meter_years)} per 10,000 meter-years · rank ${row.customer_hours_rank_2021_24}`]
+        ];
+        for (const item of row.warning_evidence || []) if (item.exact) metrics.push([`${item.type} ${item.level} archive comparison`, `Rate ratio ${item.exact.rate_ratio_warning_vs_outside}; ${item.exact.warning_periods_count} warning periods. ${item.exact.interpretation_note}`]);
+        const dl = document.createElement("dl");
+        for (const [label, text] of metrics) { const dt = document.createElement("dt"); dt.textContent = label; const dd = document.createElement("dd"); dd.textContent = text; dl.append(dt,dd); }
+        details.append(dl); detailsCell.append(details); tr.append(detailsCell);
         list.append(tr);
-        for (const item of row.warning_evidence || []) if (item.exact) {
-          const evidenceRow = document.createElement("tr");
-          const evidenceCell = document.createElement("td"); evidenceCell.colSpan = 14;
-          evidenceCell.className = "muted";
-          evidenceCell.textContent = `${row.county} · ${item.type} ${item.level} historical context: rate ratio ${item.exact.rate_ratio_warning_vs_outside} across ${item.exact.warning_periods_count} archive periods. ${item.exact.interpretation_note}`;
-          evidenceRow.append(evidenceCell); list.append(evidenceRow);
-        }
       }
       const warningList = $("operationsWarnings"); warningList.replaceChildren();
       for (const warning of (data.warnings || []).filter(w => w.valid)) addText(warningList,"li",`${warning.type} ${warning.level} · ${(warning.counties || []).join(", ") || "area not mapped"} · issued ${formatTime(warning.issued)} · onset ${formatTime(warning.onset)} · expires ${formatTime(warning.expiry)}`);
       if (!warningList.childElementCount) addText(warningList,"li","No current warning details were returned.");
     }
     $("ask").addEventListener("click", async () => {
-      const question = $("question").value.trim();
-      if (!question) { setStatus("operationsStatus","Enter a question about county outreach first.",true); return; }
+      const question = $("question").value.trim() || "Review the seasonal county outreach ranking, current warning overlay, campaign slots and main caveats. Give a concise summary for the Operations Manager.";
       if (!apiUrl || apiUrl.includes("REPLACE_WITH")) { setStatus("operationsStatus","The server endpoint is not configured yet. Add the deployed Worker URL to config.js.",true); return; }
       $("ask").disabled = true; setStatus("operationsStatus","Reading current warnings and historical evidence…"); $("answer").textContent = "Checking…";
       try {
