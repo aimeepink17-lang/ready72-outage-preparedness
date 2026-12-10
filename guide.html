@@ -4,128 +4,91 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08243d">
-  <title>How READY72 works | Power outage preparedness</title>
+  <title>Campaign Manager guide | READY72</title>
   <style>
     :root { color-scheme:light; --navy:#08243d; --ink:#17324b; --muted:#5e7387; --teal:#007f83; --line:#d5e0e8; --paper:#f4f7f9; --white:#fff; --gold:#a96d00; }
     * { box-sizing:border-box; }
-    body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
-    header { background:var(--navy); color:var(--white); padding:28px max(24px,calc((100vw - 940px)/2)); }
-    .eyebrow { color:#80e1dc; font-size:.78rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
-    h1 { margin:.3rem 0 .4rem; font-size:clamp(1.7rem,4vw,2.4rem); line-height:1.15; }
-    header p { margin:0; max-width:760px; color:#d5e5ee; }
+    body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    header { background:var(--navy); color:var(--white); padding:26px max(24px,calc((100vw - 900px)/2)); }
+    .eyebrow { color:#80e1dc; font-size:.76rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
+    h1 { margin:.3rem 0 .45rem; font-size:clamp(1.7rem,4vw,2.25rem); line-height:1.15; }
+    header p { max-width:720px; margin:0; color:#d5e5ee; }
     header a { display:inline-block; margin-top:12px; color:#80e1dc; font-weight:700; }
-    main { width:min(940px,100% - 32px); margin:28px auto 56px; }
-    section { background:var(--white); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:16px; }
-    h2 { margin:0 0 9px; color:var(--navy); font-size:1.25rem; }
-    h3 { margin:17px 0 7px; color:var(--navy); font-size:1rem; }
-    p { margin:7px 0; }
-    .muted { color:var(--muted); font-size:.93rem; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; margin:12px 0; }
-    .card { padding:13px; border:1px solid var(--line); border-radius:10px; background:#f7fafb; }
-    .card strong { display:block; margin-bottom:4px; color:var(--navy); }
-    table { width:100%; border-collapse:collapse; }
-    th,td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
-    th { background:#f3f7f9; color:var(--navy); }
+    main { width:min(900px,100% - 32px); margin:22px auto 48px; }
+    section { margin:0 0 13px; padding:19px 21px; border:1px solid var(--line); border-radius:12px; background:var(--white); }
+    h2 { margin:0 0 8px; color:var(--navy); font-size:1.13rem; }
+    p { margin:6px 0; }
+    .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:9px; margin-top:10px; }
+    .step { padding:11px 12px; border:1px solid var(--line); border-radius:9px; background:#f7fafb; }
+    .step strong { display:block; margin-bottom:3px; color:var(--navy); }
+    .muted { color:var(--muted); font-size:.91rem; }
     .table-wrap { overflow-x:auto; }
-    .callout { padding:12px 14px; border-left:4px solid var(--gold); background:#fff8e9; }
+    table { width:100%; border-collapse:collapse; font-size:.91rem; }
+    th,td { padding:8px 9px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+    th { color:var(--navy); background:#f3f7f9; }
+    ul,ol { margin:7px 0 0; padding-left:21px; }
+    li { margin:4px 0; }
+    .callout { margin-top:9px; padding:10px 12px; border-left:4px solid var(--gold); border-radius:4px; background:#fff8e9; }
     a { color:#075f78; }
-    footer { width:min(940px,100% - 32px); margin:-32px auto 32px; color:var(--muted); font-size:.88rem; }
-    @media (max-width:680px) { header { padding:24px; } section { padding:17px; } th,td { padding:7px; } }
+    footer { width:min(900px,100% - 32px); margin:-26px auto 28px; color:var(--muted); font-size:.86rem; }
+    @media (max-width:620px) { header { padding:23px; } section { padding:16px; } }
   </style>
 </head>
 <body>
   <header>
-    <div class="eyebrow">READY72 · User guide</div>
-    <h1>How to read the campaign planning tool</h1>
-    <p>The Campaign Manager asks Operations which counties should receive seasonal preparedness outreach and when it should be timed. This guide explains the evidence, live overlays, queue and limits.</p>
-    <a href="./index.html">Return to Campaign Planning</a>
+    <div class="eyebrow">READY72 · Campaign planning</div>
+    <h1>Campaign Manager guide</h1>
+    <p>A concise guide to reviewing seasonal county priorities, live weather context and suggested outreach actions.</p>
+    <a href="./index.html">← Return to Campaign Planning</a>
   </header>
   <main>
     <section>
-      <h2>Start with the historical baseline</h2>
-      <p>The selected season's 2021–2024 composite rank orders all 26 counties. A lower rank number means a higher historical priority for review. The composite is the equal-weight mean of four component ranks:</p>
-      <div class="grid">
-        <div class="card"><strong>Fault rate</strong>Recorded Fault events per 10,000 season-adjusted meter-years.</div>
-        <div class="card"><strong>Interruption-instance rate</strong>Recorded customer interruption instances per 10,000 season-adjusted meter-years; not unique households.</div>
-        <div class="card"><strong>Extended events</strong>Fault events longer than 72 hours, compared across counties using the seasonal rate.</div>
-        <div class="card"><strong>Customer-hours rate</strong>Recorded customer-hours lost per 10,000 season-adjusted meter-years.</div>
+      <h2>1. Review the decision</h2>
+      <div class="steps">
+        <div class="step"><strong>Select a season</strong>Choose the campaign period to review.</div>
+        <div class="step"><strong>Refresh evidence</strong>Run “Review county priorities” for current warnings and forecasts.</div>
+        <div class="step"><strong>Scan the snapshot</strong>Check category counts, affected counties, forecast signals and outreach slots.</div>
+        <div class="step"><strong>Open county details</strong>Filter by category; expand a county card for measures, rationale and caveats.</div>
       </div>
-      <p class="muted">The 2021–2023 sensitivity rank is shown alongside the primary 2021–2024 rank so users can see whether including 2024 changes the order. Equal weighting is a transparent prototype choice, not a validated risk score.</p>
+    </section>
+    <section>
+      <h2>2. Read the historical baseline</h2>
+      <p>The seasonal rank keeps all 26 counties visible. It is the equal-weight mean of four component ranks using ESB Networks FOI records (2021–2024): Fault rate, interruption-instance rate, events over 72 hours and customer-hours rate. A lower rank means higher historical priority for review.</p>
       <div class="table-wrap"><table>
-        <thead><tr><th>Seasonal baseline rank</th><th>Baseline category</th><th>What it means</th></tr></thead>
+        <thead><tr><th>Seasonal rank</th><th>Baseline category</th><th>Interpretation</th></tr></thead>
         <tbody>
           <tr><td>1–7</td><td>Elevated</td><td>Higher historical priority for seasonal outreach planning.</td></tr>
-          <tr><td>8–19</td><td>Watch</td><td>Continue routine monitoring and preparedness outreach.</td></tr>
+          <tr><td>8–19</td><td>Watch</td><td>Continue monitoring and routine preparedness outreach.</td></tr>
           <tr><td>20–26</td><td>Business as usual</td><td>Routine preparedness advice remains available.</td></tr>
-          <tr><td>Raised by an official warning</td><td>High alert, where the warning rule reaches this level</td><td>A current qualifying warning can reinforce or raise a baseline category. It cannot lower it.</td></tr>
         </tbody>
       </table></div>
+      <p class="muted">The 2021–2023 sensitivity rank shows how the order changes without 2024. Equal weighting and category bands are prototype choices, not a validated risk score.</p>
     </section>
     <section>
-      <h2>How official warnings affect the category</h2>
-      <p>The tool overlays current, unexpired Met Éireann wind, rain, thunderstorm and snow/ice warnings mapped to counties. It uses the highest applicable tier; it does not add or multiply historical warning ratios.</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Warning type</th><th>Yellow</th><th>Orange</th><th>Red</th></tr></thead>
-        <tbody>
-          <tr><td>Wind</td><td>Elevated</td><td>High alert</td><td>High alert</td></tr>
-          <tr><td>Rain</td><td>Watch</td><td>Elevated</td><td>High alert</td></tr>
-          <tr><td>Thunderstorm</td><td>Watch</td><td>Elevated</td><td>High alert</td></tr>
-          <tr><td>Snow / ice</td><td>Watch</td><td>Elevated</td><td>High alert</td></tr>
-        </tbody>
-      </table></div>
-      <p class="muted">These are READY72 outreach tiers, not Met Éireann categories and not outage probabilities. Archived warning/outage comparisons are supporting context; they do not prove that a warning caused an outage.</p>
-    </section>
-    <section>
-      <h2>How the 10-day forecast is used</h2>
-      <p>Campaign Planning checks Met Éireann's county-centroid point forecast for the next 10 days. It shows the maximum forecast gust and the wettest returned precipitation period in each county card and summarizes the highest readings across the county reference points.</p>
+      <h2>3. Understand live warnings and forecast timing</h2>
       <ul>
-        <li>The current official warning feed is the stronger signal. A forecast does not raise an alert category or change the historical rank.</li>
-        <li>For the prototype queue only, forecast timing signals can help fill remaining scenario outreach slots after counties with qualifying warnings. Within the queue, a trigger within 72 hours is ordered before one in days 4–10; historical rank then breaks ties.</li>
-        <li>Prototype timing triggers are gusts of at least 75 km/h or precipitation of at least 15 mm in a returned period. These are scenario assumptions, not official warning criteria or validated outage-risk thresholds.</li>
-        <li>The forecast's precipitation interval is not guaranteed to match the accumulated period used in Met Éireann's warning guidance. Do not compare the prototype threshold directly with official warning thresholds.</li>
-        <li>Forecast detail is less certain farther out and changes as Met Éireann updates the model. The check time, model update time and forecast horizon are shown.</li>
+        <li><strong>Official warning:</strong> Current, unexpired Met Éireann wind, rain, thunderstorm or snow/ice warnings can reinforce or raise a county category. The highest applicable tier is used; warning ratios are not added or multiplied.</li>
+        <li><strong>10-day forecast:</strong> County reference-point forecasts are a lower-priority timing signal. Prototype triggers are gusts ≥75 km/h or precipitation ≥15 mm in a returned period. Forecasts can help fill remaining scenario slots but never change historical rank or category.</li>
+        <li><strong>Queue:</strong> Eligible warning counties come first; forecast signals within 72 hours precede days 4–10; historical rank breaks ties. Up to three additional-outreach slots is a planning scenario, not measured capacity.</li>
       </ul>
-      <p class="callout"><strong>“No planning trigger” does not mean “no weather concern.”</strong> It means no returned county point-forecast period crossed the prototype thresholds at the time checked. Met Éireann issues warnings using forecast conditions, likely impacts and local context. For example, its published Yellow guidance includes widespread wind gusts of 90–110 km/h and rainfall of 20–30 mm in six hours, but numerical criteria are guidelines and impacts vary by location and recent conditions. Always check the official warning feed and Met Éireann directly. <a href="https://www.met.ie/weather-warnings" target="_blank" rel="noopener">Met Éireann warning criteria</a> · <a href="https://www.met.ie/forecast-explained" target="_blank" rel="noopener">Forecast explained</a>.</p>
+      <p class="callout"><strong>No planning trigger does not mean no weather concern.</strong> Forecast thresholds are scenario assumptions, not Met Éireann warning criteria or outage-risk thresholds. Forecast detail varies by location and becomes less certain farther out. Check <a href="https://www.met.ie/weather-warnings" target="_blank" rel="noopener">official warnings</a> and the <a href="https://www.met.ie/forecast-explained" target="_blank" rel="noopener">latest forecast</a>.</p>
     </section>
     <section>
-      <h2>How the outreach queue works</h2>
-      <ol>
-        <li>Keep all 26 counties in the selected season's historic rank.</li>
-        <li>Use the current warning type and colour to reinforce or raise each county's category.</li>
-        <li>Order the queue by alert category, warning status, forecast timing window, then historical seasonal rank.</li>
-        <li>Assign up to three additional-outreach slots as a prototype scenario. Warning counties are considered first; forecast-only counties can fill remaining slots.</li>
-        <li>The Campaign Manager reviews and approves the action. The prototype does not make the business decision on its own.</li>
-      </ol>
-      <p class="muted">The three-slot capacity is a scenario assumption, not measured staffing. A campaign may focus on a different number of counties after the Manager reviews available resources.</p>
+      <h2>4. Use suggested next steps responsibly</h2>
+      <p>The tool may suggest an AI-drafted, warning-specific SMS for opted-in users in up to three top-priority High Alert counties, plus a matching email with preparedness tips and official links. Forecast signals may provide earlier drafting time.</p>
+      <p><strong>Operations verifies</strong> the warning, county mapping, forecast update and recipient consent. <strong>The Campaign Manager approves</strong> the audience, wording and timing. These are planning examples: no contact list, consent records, SMS/email service or sending function is connected.</p>
     </section>
     <section>
-      <h2>AI-supported follow-up ideas</h2>
-      <p>The Campaign Planning panel displays illustrative next steps that AI could help prepare:</p>
+      <h2>5. Keep the limits in view</h2>
       <ul>
-        <li>Draft a short, warning-specific SMS for opted-in subscribers in up to the three highest-priority High Alert counties.</li>
-        <li>Draft a matching county email with practical preparedness tips, the 72-hour household checklist and official links.</li>
-        <li>Use a forecast signal as lead time to prepare a draft, then refresh it when the forecast updates or an official warning is issued.</li>
-        <li>Ask Operations to verify the warning, county mapping, recipient consent, message and timing; the Campaign Manager approves before any real send.</li>
+        <li>Historical rates are station-attributed county comparisons using station locations as proxies—not household outage probabilities.</li>
+        <li>Customer interruption instances are not unique people; warning overlap does not prove cause.</li>
+        <li>A county reference point is not a forecast for every town or household. A warning is not confirmation of an outage.</li>
       </ul>
-      <p class="callout"><strong>Nothing is sent by this prototype.</strong> It has no subscriber or consent list, SMS gateway, email service or dispatch integration. The cards are proposed next steps only.</p>
-    </section>
-    <section>
-      <h2>Customer Advice preview</h2>
-      <p>The second view demonstrates how Operations' county evidence and live weather context could be presented to a household. It shows county warnings, a 10-day forecast, historical context and preparedness guidance. It does not change campaign categories, estimate a household's outage probability or confirm that an outage is occurring.</p>
-      <p>For a reported outage, use <a href="https://powercheck.esbnetworks.ie/list.html" target="_blank" rel="noopener">ESB Networks PowerCheck</a>. The 72-hour household preparedness target is separate from the forecast horizon.</p>
-    </section>
-    <section>
-      <h2>Data and interpretation limits</h2>
-      <ul>
-        <li>Historical evidence uses ESB Networks FOI outage records for 2021–2024 and year-matched CSO electricity-meter counts. Station locations are used as county proxies.</li>
-        <li>The rates describe station-attributed historical burden, not household probability. Customer interruption instances are repeat records, not unique customers.</li>
-        <li>A county centroid is a representative forecast point, not a forecast for every town or household in that county.</li>
-        <li>Warning/outage overlap is a historical association, not proof of cause or a forecast of outages.</li>
-        <li>For household preparedness, use official <a href="https://www.gov.ie/en/publication/9e1d7-be-emergency-ready/" target="_blank" rel="noopener">Be Emergency Ready</a> guidance.</li>
-      </ul>
+      <p>For live warnings use <a href="https://www.met.ie/weather-warnings" target="_blank" rel="noopener">Met Éireann</a>; for reported outages use <a href="https://powercheck.esbnetworks.ie/list.html" target="_blank" rel="noopener">ESB PowerCheck</a>. The 72-hour household preparedness target is separate from the forecast horizon.</p>
     </section>
   </main>
-  <footer>READY72 is a preparedness outreach decision-support prototype. Official Met Éireann warnings and ESB PowerCheck remain authoritative for live warnings and reported outages.</footer>
+  <footer>READY72 is a preparedness outreach decision-support prototype. The Campaign Manager makes the final business decision.</footer>
 </body>
 </html>
 
