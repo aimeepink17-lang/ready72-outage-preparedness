@@ -57,6 +57,8 @@
     .county-card h4 { margin:0 0 4px; color:var(--navy); font-size:1.08rem; }
     .county-rank { color:var(--muted); font-size:.86rem; }
     .county-card .alert-tag { font-size:.83rem; }
+    .county-card-badges { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
+    .weather-review-tag { display:inline-block; padding:3px 8px; border:1px solid #e6a530; border-radius:999px; background:#fff3d4; color:#704900; font-size:.78rem; font-weight:750; white-space:nowrap; }
     .county-card-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:13px 0; }
     .county-card-metric { display:flex; flex-direction:column; justify-content:space-between; min-height:88px; padding:10px 11px; border:1px solid #e0e8ed; border-radius:9px; background:#f5f8fa; min-width:0; }
     .county-card-metric strong { display:block; color:var(--muted); font-size:.7rem; line-height:1.3; text-transform:uppercase; letter-spacing:.045em; }
@@ -175,7 +177,7 @@
       <p class="muted county-results-note">Forecast timing may affect the outreach queue and fill remaining scenario slots after counties with qualifying official warnings. It does not change a county's seasonal rank or alert category.</p>
       <div id="categoryFilters" class="category-filters" role="group" aria-label="Filter counties by alert category"></div>
       <div id="results" class="county-card-grid" aria-live="polite"></div>
-      <details class="disclosure"><summary>How to read the ranking, warning and forecast layers</summary><p class="muted">Seasonal historical rank sets the baseline: ranks 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. A current official warning may reinforce or raise a county’s category; the highest applicable tier applies. The 10-day county point forecast is lower-priority and informs outreach timing only; warned counties are considered first, then counties with forecast triggers. Forecasts do not change the historical rank or alert category. Prototype timing triggers are gusts of at least 75 km/h or precipitation of at least 15 mm in a returned period. These are scenario assumptions, not Met Éireann warning criteria or validated outage-risk thresholds. Up to three additional-outreach slots is a scenario assumption. Warning ratios are not added or multiplied. The four-metric equal-weight historical rank is a working assumption, not a validated risk score; rates are station-attributed burden, not household outage probabilities.</p></details>
+      <details class="disclosure"><summary>How to read the ranking, warning and forecast layers</summary><p class="muted">Seasonal historical rank sets the baseline: ranks 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. A current official warning may reinforce or raise a county’s category; the highest applicable tier applies. The 10-day county point forecast is a lower-priority weather-review and outreach-timing prompt; warned counties are considered first. A card is flagged at gusts ≥75 km/h, complete rolling 6-hour rainfall ≥15 mm, or complete rolling 24-hour rainfall ≥25 mm. Forecast review does not change historical rank or category. Rain totals are shown only when the returned intervals cover the full window. These are scenario assumptions, not Met Éireann warning criteria or validated outage-risk thresholds. Up to three additional-outreach slots is a scenario assumption. Warning ratios are not added or multiplied. The four-metric equal-weight historical rank is a working assumption, not a validated risk score; rates are station-attributed burden, not household outage probabilities.</p></details>
       <details class="disclosure"><summary>AI explanation for the Campaign Manager</summary><p id="answer" class="answer-copy">No explanation yet. Run a review to see the AI’s summary of the computed decision.</p></details>
       <details class="disclosure"><summary>Live warning details</summary><ul id="operationsWarnings" class="muted"></ul><p id="warningSummary" class="muted"></p></details>
     </section>
@@ -352,19 +354,24 @@
         const category = document.createElement("span");
         category.className = `alert-tag ${row.alert_level === 3 ? "alert-high" : row.alert_level === 2 ? "alert-elevated" : row.alert_level === 1 ? "alert-watch" : "alert-bau"}`;
         category.textContent = row.alert_category;
-        header.append(name,category); card.append(header);
+        const badges = document.createElement("div"); badges.className = "county-card-badges"; badges.append(category);
+        const forecast = row.forecast_timing || {};
+        if (forecast.weather_review) {
+          const review = document.createElement("span"); review.className = "weather-review-tag"; review.textContent = "Weather review";
+          review.title = (forecast.review_reasons || []).map((item) => item.reason).join("; ") || "Forecast threshold met";
+          badges.append(review);
+        }
+        header.append(name,badges); card.append(header);
         addText(card,"div",`Baseline category: ${row.baseline_alert_category}`,"muted");
         const tiles = document.createElement("div"); tiles.className = "county-card-metrics";
         const warningLabel = row.current_warning ? row.hazard_summary : "No qualifying warning mapped";
-        const forecast = row.forecast_timing || {};
         const gustLabel = forecast.available && forecast.max_gust_kmh !== null && forecast.max_gust_kmh !== undefined
           ? `${value(forecast.max_gust_kmh)} km/h gust`
           : "Gust unavailable";
-        const rainLabel = forecast.available && forecast.max_precipitation_mm !== null && forecast.max_precipitation_mm !== undefined
-          ? `${value(forecast.max_precipitation_mm)} mm / period`
-          : "Rain unavailable";
+        const rain6hLabel = forecast.max_rain_6h_mm !== null && forecast.max_rain_6h_mm !== undefined ? `${value(forecast.max_rain_6h_mm)} mm / 6h` : "6h total unavailable";
+        const rain24hLabel = forecast.max_rain_24h_mm !== null && forecast.max_rain_24h_mm !== undefined ? `${value(forecast.max_rain_24h_mm)} mm / 24h` : "24h total unavailable";
         const forecastNote = forecast.available
-          ? `${gustLabel} · ${rainLabel} · ${forecast.timing || "No timing signal"}${forecast.trigger_at ? ` from ${formatTime(forecast.trigger_at)}` : ""}`
+          ? `${(forecast.review_reasons || []).map((item) => item.reason).join("; ") || "No review threshold met"} · ${forecast.timing || "No timing signal"}`
           : "10-day county forecast unavailable";
         const tileValues = [
           ["Seasonal priority",`#${row.priority_rank} / 26`,`Primary 2021–2024 · 2021–2023 sensitivity #${row.priority_rank_2021_23_sensitivity}`],
@@ -372,7 +379,8 @@
           ["Customer interruptions",`${value(row.instances_per_10000_season_meter_years)} / 10,000 meter-years`,`Recorded interruption instances · rank #${row.instances_rank_2021_24}`],
           ["Fault events over 72 hours",`${value(row.fault_events_over_72h)} recorded`,`Rate ${value(row.over72_rate_per_10000_season_meter_years)} / 10,000 meter-years · rank #${row.over72_rank_2021_24}`],
           ["Customer-hours lost",`${value(row.customer_hours_rate_per_10000_season_meter_years)} / 10,000 meter-years`,`Season-adjusted · component rank #${row.customer_hours_rank_2021_24}`],
-          ["Live warning & 10-day forecast",warningLabel,forecastNote]
+          ["Official warning",warningLabel,"Met Éireann warning feed; shown separately from forecast review"],
+          ["10-day forecast review",forecast.weather_review ? "Review recommended" : forecast.available ? "No threshold met" : "Forecast unavailable",`${gustLabel} · ${rain6hLabel} · ${rain24hLabel} · ${forecastNote}`]
         ];
         for (const [label,text,note] of tileValues) { const tile = document.createElement("div"); tile.className = "county-card-metric"; addText(tile,"strong",label); addText(tile,"span",text); addText(tile,"small",note); tiles.append(tile); }
         card.append(tiles);
@@ -384,11 +392,12 @@
         const metrics = [
           ["Category rationale", row.alert_rationale],
           ["Sheet note / caveat", row.notes || "No Sheet note supplied."],
-          ["Forecast signal detail", forecast.signal_reason || "No qualifying forecast timing trigger."],
+          ["Forecast review detail", forecast.signal_reason || "No qualifying forecast review trigger."],
           ["Forecast maximum gust", forecast.max_gust_kmh === null || forecast.max_gust_kmh === undefined ? "Not available" : `${value(forecast.max_gust_kmh)} km/h at ${formatTime(forecast.max_gust_at)}`],
-          ["Forecast maximum period precipitation", forecast.max_precipitation_mm === null || forecast.max_precipitation_mm === undefined ? "Not available" : `${value(forecast.max_precipitation_mm)} mm at ${formatTime(forecast.max_precipitation_at)}`],
+          ["Maximum complete rolling 6-hour rainfall", forecast.max_rain_6h_mm === null || forecast.max_rain_6h_mm === undefined ? "Unavailable; forecast intervals did not provide a complete window" : `${value(forecast.max_rain_6h_mm)} mm · ${formatTime(forecast.max_rain_6h_from)} to ${formatTime(forecast.max_rain_6h_to)}`],
+          ["Maximum complete rolling 24-hour rainfall", forecast.max_rain_24h_mm === null || forecast.max_rain_24h_mm === undefined ? "Unavailable; forecast intervals did not provide a complete window" : `${value(forecast.max_rain_24h_mm)} mm · ${formatTime(forecast.max_rain_24h_from)} to ${formatTime(forecast.max_rain_24h_to)}`],
           ["Forecast retrieval", `Checked ${formatTime(forecast.checked_at_utc)} · model updated ${formatTime(forecast.updated_at)} · outlook through ${formatTime(forecast.through)} · ${forecast.source || "Met Éireann point forecast"}`],
-          ["Prototype forecast timing rule", "Gust ≥75 km/h or precipitation ≥15 mm in a returned period; scenario thresholds, not official warning criteria or outage-risk thresholds."],
+          ["Prototype weather review thresholds", "Flag review at gust ≥75 km/h, complete rolling 6-hour rainfall ≥15 mm, or complete rolling 24-hour rainfall ≥25 mm. Forecast review does not change county rank/category and is not an official warning or outage probability."],
           ["Outreach allocation", row.allocation_note || "No allocation note returned."],
           ["All-year Fault-rate rank", `${row.all_year_fault_rate_rank_2021_24} of 26 · annual top-five appearances ${row.annual_top5_appearances}/4`],
           ["Interruption-instance rate", `${value(row.instances_per_10000_season_meter_years)} per 10,000 meter-years · rank ${row.instances_rank_2021_24}`],
@@ -411,8 +420,8 @@
         ? `AI could draft a short warning-specific SMS for opted-in subscribers in the top ${names.length} High Alert county or counties: ${names.join(", ")}. Include the warning validity, official preparation link and ESB PowerCheck. Manager approval required.`
         : "No county is High Alert in this review. If an official warning raises a county to High Alert, draft a warning-specific SMS for opted-in subscribers in up to the top three High Alert counties.";
       const forecast = within72.length || days410.length
-        ? `${within72.length} forecast trigger(s) fall within 72 hours and ${days410.length} in days 4–10. AI could prepare a draft earlier, then refresh it as the forecast changes. Forecast signals remain below official warnings and do not raise categories.`
-        : "No county currently meets the prototype forecast timing threshold. Recheck the 10-day outlook on the next review; it can help prepare campaign material earlier, but cannot raise a category.";
+        ? `${within72.length} county weather-review flag(s) fall within 72 hours and ${days410.length} in days 4–10. AI could prepare a draft earlier, then refresh it as the forecast changes. Forecast review stays below official warnings and does not raise categories.`
+        : "No county currently meets a forecast weather-review threshold. Recheck the 10-day outlook on the next review; it can help prepare campaign material earlier, but cannot raise a category.";
       const steps = [
         ["SMS alert draft", sms],
         ["County email tips", "AI could create a matching county email with warning-specific advice, the 72-hour household checklist, and links to official sources. Send only to verified, opted-in recipients after review."],
@@ -436,17 +445,19 @@
       const selectedCount = ranked.filter((row) => row.campaign_slot).length;
       const warnings = (data.warnings || []).filter((warning) => warning.valid && warning.qualifying);
       const upgradedCount = ranked.filter((row) => row.alert_category !== row.baseline_alert_category).length;
-      const forecastSoonCount = ranked.filter((row) => row.forecast_timing?.signal_level === 2).length;
-      const forecastLaterCount = ranked.filter((row) => row.forecast_timing?.signal_level === 1).length;
+      const forecastSoonCount = ranked.filter((row) => row.forecast_timing?.weather_review && row.forecast_timing?.signal_level === 2).length;
+      const forecastLaterCount = ranked.filter((row) => row.forecast_timing?.weather_review && row.forecast_timing?.signal_level === 1).length;
+      const weatherReviewCount = ranked.filter((row) => row.forecast_timing?.weather_review).length;
       const forecastUnavailableCount = ranked.filter((row) => !row.forecast_timing?.available).length;
       const forecastAvailable = ranked.filter((row) => row.forecast_timing?.available);
       const forecastPeak = (field) => forecastAvailable
         .filter((row) => Number.isFinite(Number(row.forecast_timing[field])))
         .reduce((best,row) => !best || Number(row.forecast_timing[field]) > Number(best.forecast_timing[field]) ? row : best, null);
       const peakGust = forecastPeak("max_gust_kmh");
-      const peakRain = forecastPeak("max_precipitation_mm");
+      const peakRain6h = forecastPeak("max_rain_6h_mm");
+      const peakRain24h = forecastPeak("max_rain_24h_mm");
       const peakForecastText = forecastAvailable.length
-        ? `Gust ${peakGust ? `${value(peakGust.forecast_timing.max_gust_kmh)} km/h · ${peakGust.county}` : "—"}; period rain ${peakRain ? `${value(peakRain.forecast_timing.max_precipitation_mm)} mm · ${peakRain.county}` : "—"}`
+        ? `Gust ${peakGust ? `${value(peakGust.forecast_timing.max_gust_kmh)} km/h · ${peakGust.county}` : "—"}; 6h rain ${peakRain6h ? `${value(peakRain6h.forecast_timing.max_rain_6h_mm)} mm · ${peakRain6h.county}` : "—"}; 24h rain ${peakRain24h ? `${value(peakRain24h.forecast_timing.max_rain_24h_mm)} mm · ${peakRain24h.county}` : "—"}`
         : "No usable county forecasts returned";
       const seasonLabel = String(data.season || $("campaignSeason").value).replace(/^./, (c) => c.toUpperCase());
       const snapshot = $("campaignSnapshot"); snapshot.replaceChildren();
@@ -456,7 +467,7 @@
         ["Active qualifying warnings", String(warnings.length)],
         ["Counties impacted", String(eligibleCount)],
         ["Counties raised by warning", String(upgradedCount)],
-        ["Forecast timing signals", `${forecastSoonCount} within 72 hours · ${forecastLaterCount} in days 4–10 · ${forecastUnavailableCount} unavailable`],
+        ["Forecast weather reviews", `${weatherReviewCount} total · ${forecastSoonCount} within 72 hours · ${forecastLaterCount} in days 4–10`],
         ["Highest 10-day forecast readings", peakForecastText],
         ["Campaign outreach slots assigned", `${selectedCount} of ${value(data.campaign_capacity)}`]
       ];
