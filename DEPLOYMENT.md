@@ -2,6 +2,7 @@
 
 - Static customer and operations interface: GitHub Pages, from the repository root on `main`.
 - Decision API: the Cloudflare Worker `ready72-outage-decision`, deployed from `worker.js` using `wrangler.toml`.
+- A push to `main` triggers the Cloudflare Worker build.
 - Historical inputs: three published, derived-only Google Sheets CSV tabs. No raw FOI workbooks are included.
 - Live inputs: Met Éireann warning feed and location forecast, fetched by the Worker when a question is submitted.
 - OpenAI: `OPENAI_API_KEY` must be stored as a Cloudflare Worker secret; it is not included in this repository.
