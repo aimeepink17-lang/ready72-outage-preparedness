@@ -45,9 +45,9 @@
     <section>
       <h2>1. Review the decision</h2>
       <div class="steps">
-        <div class="step"><strong>Select a season</strong>Choose the campaign period to review.</div>
-        <div class="step"><strong>Refresh evidence</strong>Run “Review county priorities” for current warnings and forecasts.</div>
-        <div class="step"><strong>Scan the snapshot</strong>Check category counts, affected counties, forecast signals and outreach slots.</div>
+        <div class="step"><strong>Quarterly plan</strong>At the start of each calendar quarter, Operations prepares the selected season’s 26-county baseline for Campaign Manager approval.</div>
+        <div class="step"><strong>In-quarter review</strong>Refresh live weather evidence daily and after a relevant warning is issued or updated. Run “Review county priorities” to fetch a current snapshot.</div>
+        <div class="step"><strong>Scan the snapshot</strong>Check category counts, affected counties, forecast signals and the refreshed shortlist; it is not a log of actions already sent.</div>
         <div class="step"><strong>Open county details</strong>Filter by category; expand a county card for measures, rationale and caveats.</div>
       </div>
     </section>
@@ -70,9 +70,10 @@
       <ul>
         <li><strong>Official warning:</strong> Current, unexpired Met Éireann wind, rain, thunderstorm or snow/ice warnings can reinforce or raise a county category. The highest applicable tier is used; warning ratios are not added or multiplied.</li>
         <li><strong>10-day forecast review flag:</strong> This is an internal planning prompt, not a Met Éireann warning. A county is flagged when the point forecast reaches gusts ≥75 km/h, rainfall ≥15 mm over a complete rolling 6-hour window, or ≥25 mm over a complete rolling 24-hour window. Review the affected forecast period and county card; use it to prepare or time outreach. It is lower priority than an official warning and never changes historical rank or category.</li>
-        <li><strong>Queue:</strong> Eligible warning counties come first; forecast review within 72 hours precedes days 4–10; historical rank breaks ties. Up to three additional-outreach slots is a planning scenario, not measured capacity.</li>
+        <li><strong>Queue:</strong> Eligible warning counties come first; forecast review within 72 hours precedes days 4–10; historical rank breaks ties. Up to three candidates is a planning scenario within the same constrained campaign capacity, not three new commitments each time the page is refreshed. Check existing campaign activity before acting; the Campaign Manager approves changes.</li>
       </ul>
       <p class="callout"><strong>No review flag does not mean no weather concern.</strong> These are scenario thresholds, not Met Éireann warning criteria or outage-risk thresholds. Rain totals are calculated only where the returned forecast intervals fully cover the rolling window; incomplete windows are shown as unavailable, not zero. Forecast detail varies by location and becomes less certain farther out. Official warnings remain separate and authoritative. Check <a href="https://www.met.ie/weather-warnings" target="_blank" rel="noopener">official warnings</a> and the <a href="https://www.met.ie/forecast-explained" target="_blank" rel="noopener">latest forecast</a>.</p>
+      <p class="callout"><strong>Operating cadence:</strong> The quarterly review sets the planned county focus. Daily forecast refreshes and warning-triggered reviews can recommend retiming or replacing items in the same constrained outreach plan. This prototype fetches feeds only when a person runs a review; it does not watch for changes, send notifications or keep a history of prior recommendations. Operations must check what is already underway before the Campaign Manager approves a change.</p>
     </section>
     <section>
       <h2>4. Use suggested next steps responsibly</h2>
@@ -92,3 +93,4 @@
   <footer>READY72 is a preparedness outreach decision-support prototype. The Campaign Manager makes the final business decision.</footer>
 </body>
 </html>
+
