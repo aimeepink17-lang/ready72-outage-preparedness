@@ -102,6 +102,13 @@ function parseCsv(input) {
   return rows;
 }
 
+// Published Google Sheets CSVs may contain display-formatted numbers such as "5,246". Remove grouping separators before numeric validation/calculation.
+function sheetNumber(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return Number.NaN;
+  return Number(text.replace(/,/g, ""));
+}
+
 function parseSeasonalCsv(input) {
   const rows = parseCsvRows(input);
   const required = ["county", "season", "fault_events_2021_24", "fault_rate_per_10000_season_meter_years", "fault_rate_rank_2021_24", "fault_rate_rank_2021_23_sensitivity", "customer_interruption_instances", "instances_per_10000_season_meter_years", "instances_rank_2021_24", "instances_rank_2021_23_sensitivity", "fault_events_over_72h", "over72_rate_per_10000_season_meter_years", "over72_rank_2021_24", "over72_rank_2021_23_sensitivity", "customer_hours_lost", "customer_hours_rate_per_10000_season_meter_years", "customer_hours_rank_2021_24", "customer_hours_rank_2021_23_sensitivity", "priority_mean_rank_2021_24", "priority_rank_2021_24", "priority_mean_rank_2021_23_sensitivity", "priority_rank_2021_23_sensitivity"];
@@ -113,7 +120,9 @@ function parseWarningEvidence(input) {
   const rows = parseCsvRows(input);
   const required = ["hazard", "warning_level", "warning_periods_count", "rate_ratio_warning_vs_outside", "interpretation_note"];
   if (!required.every((name) => Object.hasOwn(rows[0] || {}, name))) throw new Error("Warning Evidence Sheet is missing a required column");
-  return rows;
+  const numericColumns = ["warning_periods_count", "meter_weighted_county_hour_share_pct", "fault_starts_in_warning_periods", "fault_rate_per_10000_meter_hours_during_warning", "fault_starts_outside_category_warning", "fault_rate_per_10000_meter_hours_outside_category_warning", "rate_ratio_warning_vs_outside", "median_fault_duration_hours_during_warning", "p90_fault_duration_hours_during_warning", "fault_events_over_72h_during_warning"];
+  return rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) =>
+    [key, numericColumns.includes(key) ? sheetNumber(value) : value])));
 }
 
 function xmlDecode(value) {
@@ -303,7 +312,7 @@ function seasonalMetrics(seasonalRows, county, season) {
   const matches = seasonalRows.filter((row) => canonicalCounty(row.county) === county && normalized(row.season) === season.toLowerCase());
   if (matches.length !== 1) throw new Error(`Expected one ${season} metrics row for ${county}; found ${matches.length}`);
   const row = matches[0];
-  const number = (name) => Number(row[name]);
+  const number = (name) => sheetNumber(row[name]);
   const values = {
     fault_events_2021_24: number("fault_events_2021_24"),
     fault_rate_per_10000_season_meter_years: number("fault_rate_per_10000_season_meter_years"),
@@ -394,10 +403,10 @@ function warningAlertLevel(warning) {
 function warningEvidenceContext(warning, evidenceRows) {
   const hazard = evidenceHazardKey(warning.hazard);
   const evidence = evidenceRows.find((row) => evidenceHazardKey(row.hazard) === hazard && normalized(row.warning_level) === normalized(warning.level));
-  if (!evidence || Number(evidence.warning_periods_count) === 0) return "no usable archived estimate for this warning colour; category reflects the official severity rule only";
-  const count = Number(evidence.warning_periods_count);
-  const starts = Number(evidence.fault_starts_in_warning_periods);
-  const ratio = Number(evidence.rate_ratio_warning_vs_outside);
+  if (!evidence || sheetNumber(evidence.warning_periods_count) === 0) return "no usable archived estimate for this warning colour; category reflects the official severity rule only";
+  const count = sheetNumber(evidence.warning_periods_count);
+  const starts = sheetNumber(evidence.fault_starts_in_warning_periods);
+  const ratio = sheetNumber(evidence.rate_ratio_warning_vs_outside);
   let context = `historical pooled rate ratio ${ratio.toFixed(2)}× (${count} archived warning records; ${starts.toLocaleString()} Fault starts)`;
   if (hazard === "rain" && level === "red") context += "; sparse evidence, interpret cautiously";
   if (hazard === "wind" && level === "red") context += "; smaller sample than Yellow or Orange, no separate multiplier is inferred";
@@ -432,10 +441,10 @@ function deterministicDecision(rows, seasonalRows, warnings, checkedAt, question
     const county = canonicalCounty(row.county);
     if (!county) throw new Error(`Unrecognized county in Sheet: ${row.county}`);
     if (byCounty.has(county)) throw new Error(`Duplicate county row in Sheet: ${county}`);
-    const rate = Number(row.fault_rate_per_10000_meter_years);
-    const rank = Number(row.historical_rate_rank);
+    const rate = sheetNumber(row.fault_rate_per_10000_meter_years);
+    const rank = sheetNumber(row.historical_rate_rank);
     const metrics = seasonalMetrics(seasonalRows, county, season);
-    if (!Number.isFinite(rate) || !Number.isInteger(rank) || !Number.isInteger(Number(row.historical_rate_rank_2021_23_sensitivity))) throw new Error(`Invalid historical rate/rank for ${county}`);
+    if (!Number.isFinite(rate) || !Number.isInteger(rank) || !Number.isInteger(sheetNumber(row.historical_rate_rank_2021_23_sensitivity))) throw new Error(`Invalid historical rate/rank for ${county}`);
     byCounty.set(county, { ...row, ...metrics, county, rate, rank });
   }
   if (byCounty.size !== 26) throw new Error(`Expected 26 county rows; found ${byCounty.size}`);
@@ -477,23 +486,23 @@ function deterministicDecision(rows, seasonalRows, warnings, checkedAt, question
       priority_mean_component_rank: row.priority_mean_rank_2021_24,
       priority_rank_2021_23_sensitivity: row.priority_rank_2021_23_sensitivity,
       priority_mean_component_rank_2021_23_sensitivity: row.priority_mean_rank_2021_23_sensitivity,
-      fault_events_2021_24: row.fault_events_2021_24,
+      fault_events_2021_24: sheetNumber(row.fault_events_2021_24),
       fault_rate_per_10000_season_meter_years: row.fault_rate_per_10000_season_meter_years,
       fault_rate_rank_2021_24: row.fault_rate_rank_2021_24,
       fault_rate_rank_2021_23_sensitivity: row.fault_rate_rank_2021_23_sensitivity,
       all_year_fault_rate_per_10000_meter_years: row.rate,
       all_year_fault_rate_rank_2021_24: row.rank,
-      all_year_fault_rate_rank_2021_23_sensitivity: Number(row.historical_rate_rank_2021_23_sensitivity),
-      annual_top5_appearances: Number(row.annual_top5_appearances || 0),
-      customer_interruption_instances: row.customer_interruption_instances,
+      all_year_fault_rate_rank_2021_23_sensitivity: sheetNumber(row.historical_rate_rank_2021_23_sensitivity),
+      annual_top5_appearances: sheetNumber(row.annual_top5_appearances || 0),
+      customer_interruption_instances: sheetNumber(row.customer_interruption_instances),
       instances_per_10000_season_meter_years: row.instances_per_10000_season_meter_years,
       instances_rank_2021_24: row.instances_rank_2021_24,
       instances_rank_2021_23_sensitivity: row.instances_rank_2021_23_sensitivity,
-      fault_events_over_72h: row.fault_events_over_72h,
+      fault_events_over_72h: sheetNumber(row.fault_events_over_72h),
       over72_rate_per_10000_season_meter_years: row.over72_rate_per_10000_season_meter_years,
       over72_rank_2021_24: row.over72_rank_2021_24,
       over72_rank_2021_23_sensitivity: row.over72_rank_2021_23_sensitivity,
-      customer_hours_lost: row.customer_hours_lost,
+      customer_hours_lost: sheetNumber(row.customer_hours_lost),
       customer_hours_rate_per_10000_season_meter_years: row.customer_hours_rate_per_10000_season_meter_years,
       customer_hours_rank_2021_24: row.customer_hours_rank_2021_24,
       customer_hours_rank_2021_23_sensitivity: row.customer_hours_rank_2021_23_sensitivity,
@@ -595,10 +604,10 @@ function customerResult(countyRows, seasonalRows, evidenceRows, warnings, checke
   const seasonMetrics = seasonalMetrics(seasonalRows, county, season);
   const historical = {
     county,
-    fault_events_2021_24: Number(countyRow.fault_events_2021_24),
-    rate_per_10000_meter_years: Number(countyRow.fault_rate_per_10000_meter_years),
-    rank: Number(countyRow.historical_rate_rank),
-    all_year_rank_2021_23_sensitivity: Number(countyRow.historical_rate_rank_2021_23_sensitivity),
+    fault_events_2021_24: sheetNumber(countyRow.fault_events_2021_24),
+    rate_per_10000_meter_years: sheetNumber(countyRow.fault_rate_per_10000_meter_years),
+    rank: sheetNumber(countyRow.historical_rate_rank),
+    all_year_rank_2021_23_sensitivity: sheetNumber(countyRow.historical_rate_rank_2021_23_sensitivity),
     season,
     seasonal_fault_events_2021_24: seasonMetrics.fault_events_2021_24,
     seasonal_fault_rate_per_10000_meter_years: seasonMetrics.fault_rate_per_10000_season_meter_years,
@@ -611,9 +620,9 @@ function customerResult(countyRows, seasonalRows, evidenceRows, warnings, checke
     seasonal_over72_events: seasonMetrics.fault_events_over_72h,
     seasonal_over72_rank: seasonMetrics.over72_rank_2021_24,
     seasonal_customer_hours_rank: seasonMetrics.customer_hours_rank_2021_24,
-    annual_top5_appearances: Number(countyRow.annual_top5_appearances),
-    customer_interruption_instances: Number(countyRow.customer_interruption_instances),
-    events_over_72_hours: Number(countyRow.fault_events_over_72h),
+    annual_top5_appearances: sheetNumber(countyRow.annual_top5_appearances),
+    customer_interruption_instances: sheetNumber(countyRow.customer_interruption_instances),
+    events_over_72_hours: sheetNumber(countyRow.fault_events_over_72h),
     note: countyRow.notes
   };
   const warningSummary = countyWarnings.length
