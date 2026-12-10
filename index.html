@@ -100,6 +100,7 @@
     .alert-watch { background:#fff3d4; color:#795400; }
     .alert-elevated { background:#ffe3c2; color:#813f00; }
     .alert-high { background:#ffe0de; color:#8d211b; }
+    .rehearsal-tag { display:inline-block; padding:2px 8px; border:1px dashed #b35c16; border-radius:999px; background:#fff0dd; color:#803a00; font-size:.84rem; font-weight:800; white-space:nowrap; }
     .empty-category { padding:15px; border:1px dashed var(--line); border-radius:10px; background:#fbfdfe; }
     .sources a { color:#075f78; overflow-wrap:anywhere; }
     .sources li { margin-bottom:8px; }
@@ -365,6 +366,7 @@
         category.className = `alert-tag ${row.alert_level === 3 ? "alert-high" : row.alert_level === 2 ? "alert-elevated" : row.alert_level === 1 ? "alert-watch" : "alert-bau"}`;
         category.textContent = row.alert_category;
         const badges = document.createElement("div"); badges.className = "county-card-badges"; badges.append(category);
+        if (row.rehearsal) { const rehearsal = document.createElement("span"); rehearsal.className = "rehearsal-tag"; rehearsal.textContent = "REHEARSAL · simulated"; badges.append(rehearsal); }
         const forecast = row.forecast_timing || {};
         if (forecast.weather_review) {
           const review = document.createElement("span"); review.className = "weather-review-tag"; review.textContent = "Weather review";
@@ -374,7 +376,7 @@
         header.append(name,badges); card.append(header);
         addText(card,"div",`Baseline category: ${row.baseline_alert_category}`,"muted");
         const tiles = document.createElement("div"); tiles.className = "county-card-metrics";
-        const warningLabel = row.current_warning ? row.hazard_summary : "No qualifying warning mapped";
+        const warningLabel = row.current_warning ? `${row.rehearsal ? "REHEARSAL · " : ""}${row.hazard_summary}${row.rehearsal ? " · not an active Met Éireann warning" : ""}` : "No qualifying warning mapped";
         const gustLabel = forecast.available && forecast.max_gust_kmh !== null && forecast.max_gust_kmh !== undefined
           ? `${value(forecast.max_gust_kmh)} km/h gust`
           : "Gust unavailable";
@@ -453,7 +455,8 @@
       const baselineCounts = Object.fromEntries(["Elevated","Watch","Business as usual"].map((label) => [label, ranked.filter((row) => row.baseline_alert_category === label).length]));
       const eligibleCount = ranked.filter((row) => row.current_warning).length;
       const selectedCount = ranked.filter((row) => row.campaign_slot).length;
-      const warnings = (data.warnings || []).filter((warning) => warning.valid && warning.qualifying);
+      const warnings = (data.warnings || []).filter((warning) => warning.valid && warning.qualifying && !warning.rehearsal);
+      const rehearsalCount = ranked.filter((row) => row.rehearsal).length;
       const upgradedCount = ranked.filter((row) => row.alert_category !== row.baseline_alert_category).length;
       const forecastSoonCount = ranked.filter((row) => row.forecast_timing?.weather_review && row.forecast_timing?.signal_level === 2).length;
       const forecastLaterCount = ranked.filter((row) => row.forecast_timing?.weather_review && row.forecast_timing?.signal_level === 1).length;
@@ -475,7 +478,8 @@
         ["Season reviewed", seasonLabel],
         ["Baseline categories", `${baselineCounts.Elevated} Elevated · ${baselineCounts.Watch} Watch · ${baselineCounts["Business as usual"]} Business as usual`],
         ["Active qualifying warnings", String(warnings.length)],
-        ["Counties impacted", String(eligibleCount)],
+        ["Rehearsal overrides", rehearsalCount || data.campaign_capacity_override_active ? `${rehearsalCount} warning rehearsal${rehearsalCount === 1 ? "" : "s"} · capacity ${data.campaign_capacity_override_active ? "also overridden" : "normal"}` : "Off"],
+        ["Counties with warning tier", `${eligibleCount}${rehearsalCount ? " (includes rehearsal)" : ""}`],
         ["Counties raised by warning", String(upgradedCount)],
         ["Forecast weather reviews", `${weatherReviewCount} total · ${forecastSoonCount} within 72 hours · ${forecastLaterCount} in days 4–10`],
         ["Highest 10-day forecast readings", peakForecastText],
@@ -487,7 +491,7 @@
       if (!ranked.some((row) => row.alert_category === selectedCountyCategory)) selectedCountyCategory = "Elevated";
       renderCountyCards(ranked,data);
       const warningList = $("operationsWarnings"); warningList.replaceChildren();
-      for (const warning of (data.warnings || []).filter(w => w.valid)) addText(warningList,"li",`${warning.type} ${warning.level} · ${(warning.counties || []).join(", ") || "area not mapped"} · issued ${formatTime(warning.issued)} · onset ${formatTime(warning.onset)} · expires ${formatTime(warning.expiry)}`);
+      for (const warning of (data.warnings || []).filter(w => (w.valid && w.qualifying && !w.rehearsal) || w.rehearsal)) addText(warningList,"li",warning.rehearsal ? `REHEARSAL — ${warning.type} ${warning.level} · ${(warning.counties || []).join(", ")} · simulated Sheet override, not an active Met Éireann warning.` : `${warning.type} ${warning.level} · ${(warning.counties || []).join(", ") || "area not mapped"} · issued ${formatTime(warning.issued)} · onset ${formatTime(warning.onset)} · expires ${formatTime(warning.expiry)}`);
       if (!warningList.childElementCount) addText(warningList,"li","No current warning details were returned.");
     }
     $("ask").addEventListener("click", async () => {
