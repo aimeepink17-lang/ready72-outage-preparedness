@@ -172,7 +172,7 @@
     </section>
     <section id="operationsPanel" class="panel" role="tabpanel" aria-labelledby="operationsTab">
       <h2>County outreach decision</h2>
-      <p class="muted campaign-intro">The Campaign Manager approves a quarterly outage-preparedness plan across all 26 counties. Operations supports that decision with historical evidence, then reviews daily forecasts and new or updated warnings to recommend when to reinforce or retime outreach within the same limited capacity. Official warnings can raise a county’s alert category; the 10-day forecast is a lower-priority timing signal.</p>
+      <p class="muted campaign-intro">The Campaign Manager approves a quarterly outreach plan across all 26 counties. Operations ranks seasonal historical burden, then checks current warnings and the 10-day forecast. Official warnings can raise a county’s alert category and tailor a baseline message; warning counties outside the baseline may be recommended for up to two additional reserve packages. Forecast review is a lower-priority timing signal.</p>
       <aside class="guide-callout" aria-label="Campaign Manager guide">
         <p><strong>Using this dashboard for the first time?</strong><span class="muted">The guide explains the categories, warning overlays, forecast review thresholds and decision limits.</span></p>
         <a href="./guide.html">Read the Campaign Manager guide →</a>
@@ -377,7 +377,8 @@
         const card = document.createElement("article"); card.className = "county-card";
         const header = document.createElement("div"); header.className = "county-card-header";
         const name = document.createElement("div");
-        addText(name,"h4",row.county); addText(name,"div",`Recommendation queue #${row.outreach_queue_rank || "—"}` ,"county-rank");
+        const allocationLabel = row.baseline_campaign_slot ? `Baseline package #${row.baseline_campaign_slot}` : row.campaign_surge_slot ? `Reserve package #${row.campaign_surge_slot}` : row.outreach_queue_rank ? `Reserve candidate #${row.outreach_queue_rank}` : "Routine · no focused package";
+        addText(name,"h4",row.county); addText(name,"div",allocationLabel,"county-rank");
         const category = document.createElement("span");
         category.className = `alert-tag ${row.alert_level === 3 ? "alert-high" : row.alert_level === 2 ? "alert-elevated" : row.alert_level === 1 ? "alert-watch" : "alert-bau"}`;
         category.textContent = row.alert_category;
