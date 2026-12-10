@@ -368,10 +368,10 @@
           : "10-day county forecast unavailable";
         const tileValues = [
           ["Seasonal priority",`#${row.priority_rank} / 26`,`Primary 2021–2024 · 2021–2023 sensitivity #${row.priority_rank_2021_23_sensitivity}`],
-          ["Fault rate",`${value(row.fault_rate_per_10000_season_meter_years)} / 10,000`,`Season-adjusted meter-years · component rank #${row.fault_rate_rank_2021_24}`],
-          ["Customer interruptions",`${value(row.instances_per_10000_season_meter_years)} / 10,000`,`Recorded interruption instances · rank #${row.instances_rank_2021_24}`],
+          ["Fault rate",`${value(row.fault_rate_per_10000_season_meter_years)} / 10,000 meter-years`,`Season-adjusted · component rank #${row.fault_rate_rank_2021_24}`],
+          ["Customer interruptions",`${value(row.instances_per_10000_season_meter_years)} / 10,000 meter-years`,`Recorded interruption instances · rank #${row.instances_rank_2021_24}`],
           ["Fault events over 72 hours",`${value(row.fault_events_over_72h)} recorded`,`Rate ${value(row.over72_rate_per_10000_season_meter_years)} / 10,000 meter-years · rank #${row.over72_rank_2021_24}`],
-          ["Customer-hours lost",`${value(row.customer_hours_rate_per_10000_season_meter_years)} / 10,000`,`Season-adjusted meter-years · component rank #${row.customer_hours_rank_2021_24}`],
+          ["Customer-hours lost",`${value(row.customer_hours_rate_per_10000_season_meter_years)} / 10,000 meter-years`,`Season-adjusted · component rank #${row.customer_hours_rank_2021_24}`],
           ["Live warning & 10-day forecast",warningLabel,forecastNote]
         ];
         for (const [label,text,note] of tileValues) { const tile = document.createElement("div"); tile.className = "county-card-metric"; addText(tile,"strong",label); addText(tile,"span",text); addText(tile,"small",note); tiles.append(tile); }
