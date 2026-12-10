@@ -13,6 +13,8 @@
     .eyebrow { color:#80e1dc; font-size:.78rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
     h1 { margin:.3rem 0 .4rem; font-size:clamp(1.7rem,4vw,2.4rem); line-height:1.15; }
     header p { margin:0; max-width:760px; color:#d5e5ee; }
+    .header-nav { margin-top:12px; }
+    .header-nav a { color:#80e1dc; font-weight:700; }
     main { width:min(1060px,100% - 32px); margin:28px auto 56px; }
     .tabs { display:flex; gap:10px; margin-bottom:18px; }
     section.panel { background:var(--white); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:18px; }
@@ -67,6 +69,13 @@
     .metric-details dd { margin:0; font-weight:600; }
     .section-note { padding:12px 14px; border:1px solid #d5e0e8; border-radius:10px; background:#f7fafb; }
     .campaign-intro { margin:0 0 16px; }
+    .next-steps-panel { margin:16px 0 20px; padding:15px; border:1px solid var(--line); border-radius:12px; background:#f7fafb; }
+    .next-steps-panel h3 { margin:0 0 4px; }
+    .next-steps-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; margin-top:12px; }
+    .next-step-card { padding:12px; border:1px solid var(--line); border-radius:9px; background:white; }
+    .next-step-card h4 { margin:0 0 5px; color:var(--navy); font-size:.94rem; }
+    .next-step-card p { margin:0; font-size:.88rem; }
+    .planning-only { display:inline-block; padding:2px 8px; border-radius:999px; background:#e5eff4; color:#35566e; font-size:.74rem; font-weight:700; }
     .campaign-snapshot { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:14px 0 20px; }
     .campaign-snapshot > p { grid-column:1 / -1; margin:0; }
     .snapshot-card { padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:#f7fafb; }
@@ -94,6 +103,7 @@
     <div class="eyebrow">READY72 · Preparedness decision support</div>
     <h1>Power outage preparedness, guided by local conditions</h1>
     <p>Check local weather warnings and forecast conditions, see historical county context, and prepare ahead. This tool does not confirm an outage or forecast one.</p>
+    <nav class="header-nav" aria-label="Tool help"><a href="./guide.html">How this tool works</a></nav>
   </header>
   <main>
     <nav class="tabs" role="tablist" aria-label="Choose a view">
@@ -154,6 +164,12 @@
       <div id="operationsStatus" class="notice" role="status" aria-live="polite">Each review refreshes the county evidence and current warning feed.</div>
       <h3>Campaign snapshot</h3>
       <div id="campaignSnapshot" class="campaign-snapshot" aria-live="polite"><div class="snapshot-card"><strong>Status</strong><span>Run a review to load current evidence</span></div></div>
+      <section class="next-steps-panel" aria-labelledby="nextStepsHeading">
+        <h3 id="nextStepsHeading">AI-supported next steps</h3>
+        <p class="muted">Illustrative campaign workflow. AI could draft and tailor these actions; nothing is sent from this prototype.</p>
+        <div id="nextSteps" class="next-steps-grid" aria-live="polite"><article class="next-step-card"><h4>SMS alert draft</h4><p>Run a review to see the county trigger and suggested audience.</p></article></div>
+        <p class="muted">No subscriber list, consent records, SMS gateway or email service is connected. A Campaign Manager must verify the audience, wording and timing before any real message is sent.</p>
+      </section>
       <div class="county-results-heading"><h3>Explore counties by alert category</h3><span id="countyResultCount" class="muted"></span></div>
       <p class="muted county-results-note">Forecast timing may affect the outreach queue and fill remaining scenario slots after counties with qualifying official warnings. It does not change a county's seasonal rank or alert category.</p>
       <div id="categoryFilters" class="category-filters" role="group" aria-label="Filter counties by alert category"></div>
@@ -376,6 +392,30 @@
         details.append(dl); card.append(details); list.append(card);
       }
     }
+    function renderSuggestedNextSteps(ranked) {
+      const highAlert = ranked.filter((row) => row.alert_category === "High alert")
+        .sort((a,b) => a.outreach_queue_rank - b.outreach_queue_rank).slice(0,3);
+      const within72 = ranked.filter((row) => row.forecast_timing?.signal_level === 2);
+      const days410 = ranked.filter((row) => row.forecast_timing?.signal_level === 1);
+      const names = highAlert.map((row) => row.county);
+      const sms = names.length
+        ? `AI could draft a short warning-specific SMS for opted-in subscribers in the top ${names.length} High Alert county or counties: ${names.join(", ")}. Include the warning validity, official preparation link and ESB PowerCheck. Manager approval required.`
+        : "No county is High Alert in this review. If an official warning raises a county to High Alert, draft a warning-specific SMS for opted-in subscribers in up to the top three High Alert counties.";
+      const forecast = within72.length || days410.length
+        ? `${within72.length} forecast trigger(s) fall within 72 hours and ${days410.length} in days 4–10. AI could prepare a draft earlier, then refresh it as the forecast changes. Forecast signals remain below official warnings and do not raise categories.`
+        : "No county currently meets the prototype forecast timing threshold. Recheck the 10-day outlook on the next review; it can help prepare campaign material earlier, but cannot raise a category.";
+      const steps = [
+        ["SMS alert draft", sms],
+        ["County email tips", "AI could create a matching county email with warning-specific advice, the 72-hour household checklist, and links to official sources. Send only to verified, opted-in recipients after review."],
+        ["Use forecast lead time", forecast],
+        ["Approve before sending", "Operations checks the live warning, county mapping, forecast update time and draft. The Campaign Manager approves recipients, wording and timing; a separate messaging service would handle delivery."]
+      ];
+      const container = $("nextSteps"); container.replaceChildren();
+      for (const [title, body] of steps) {
+        const card = document.createElement("article"); card.className = "next-step-card";
+        addText(card,"h4",title); addText(card,"p",body); container.append(card);
+      }
+    }
     function renderOperations(data) {
       const answer = String(data.answer || data.deterministic_summary || "No recommendation returned.")
         .replace(/\s-\s+\*\*/g, "\n• ").replace(/\*\*/g, "").replace(/^\s*-\s/gm, "• ");
@@ -390,6 +430,15 @@
       const forecastSoonCount = ranked.filter((row) => row.forecast_timing?.signal_level === 2).length;
       const forecastLaterCount = ranked.filter((row) => row.forecast_timing?.signal_level === 1).length;
       const forecastUnavailableCount = ranked.filter((row) => !row.forecast_timing?.available).length;
+      const forecastAvailable = ranked.filter((row) => row.forecast_timing?.available);
+      const forecastPeak = (field) => forecastAvailable
+        .filter((row) => Number.isFinite(Number(row.forecast_timing[field])))
+        .reduce((best,row) => !best || Number(row.forecast_timing[field]) > Number(best.forecast_timing[field]) ? row : best, null);
+      const peakGust = forecastPeak("max_gust_kmh");
+      const peakRain = forecastPeak("max_precipitation_mm");
+      const peakForecastText = forecastAvailable.length
+        ? `Gust ${peakGust ? `${value(peakGust.forecast_timing.max_gust_kmh)} km/h · ${peakGust.county}` : "—"}; period rain ${peakRain ? `${value(peakRain.forecast_timing.max_precipitation_mm)} mm · ${peakRain.county}` : "—"}`
+        : "No usable county forecasts returned";
       const seasonLabel = String(data.season || $("campaignSeason").value).replace(/^./, (c) => c.toUpperCase());
       const snapshot = $("campaignSnapshot"); snapshot.replaceChildren();
       const cards = [
@@ -399,10 +448,12 @@
         ["Counties impacted", String(eligibleCount)],
         ["Counties raised by warning", String(upgradedCount)],
         ["Forecast timing signals", `${forecastSoonCount} within 72 hours · ${forecastLaterCount} in days 4–10 · ${forecastUnavailableCount} unavailable`],
+        ["Highest 10-day forecast readings", peakForecastText],
         ["Campaign outreach slots assigned", `${selectedCount} of ${value(data.campaign_capacity)}`]
       ];
       for (const [label, text] of cards) { const card = document.createElement("div"); card.className = "snapshot-card"; addText(card,"strong",label); addText(card,"span",text); snapshot.append(card); }
       addText(snapshot,"p",`Warnings and forecast refreshed ${formatTime(data.sources?.checked_at_utc)}; forecast checked ${formatTime(data.sources?.forecast_checked_at_utc)} through ${formatTime(data.sources?.forecast_window_through)}. Warning county counts include only qualifying warnings mapped to the Sheet.`,"muted");
+      renderSuggestedNextSteps(ranked);
       if (!ranked.some((row) => row.alert_category === selectedCountyCategory)) selectedCountyCategory = "Elevated";
       renderCountyCards(ranked,data);
       const warningList = $("operationsWarnings"); warningList.replaceChildren();
