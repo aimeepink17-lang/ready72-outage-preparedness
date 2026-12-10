@@ -231,14 +231,15 @@ export function parseForecastXml(xml, receivedAt) {
     const gust = Number(xmlTagAttributes(body, "windGust").mps);
     const precipitation = Number(xmlTagAttributes(body, "precipitation").value);
     const symbol = xmlTagAttributes(body, "symbol");
-    const period = grouped.get(`${from}|${to}`) || { valid_at: validAt, from, to,
+    const period = grouped.get(validAt) || { valid_at: validAt, from, to: validAt,
       temperature_c: null, wind_kmh: null, wind_gust_kmh: null, precipitation_mm: null, conditions: null };
+    if (Date.parse(from) < Date.parse(period.from)) period.from = from;
     if (Number.isFinite(temperature)) period.temperature_c = temperature;
     if (Number.isFinite(wind)) period.wind_kmh = Math.round(wind * 3.6 * 10) / 10;
     if (Number.isFinite(gust)) period.wind_gust_kmh = Math.round(gust * 3.6 * 10) / 10;
     if (Number.isFinite(precipitation)) period.precipitation_mm = precipitation;
     if (symbol.name || symbol.id) period.conditions = symbol.name || symbol.id;
-    grouped.set(`${from}|${to}`, period);
+    grouped.set(validAt, period);
   }
   const sorted = [...grouped.values()].sort((a, b) => Date.parse(a.valid_at) - Date.parse(b.valid_at));
   if (!sorted.length) throw new Error("Met Eireann forecast response contained no usable forecast periods");
