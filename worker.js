@@ -224,7 +224,7 @@ export function parseForecastXml(xml, receivedAt) {
     const to = time.to || time.from || "";
     const validAt = to;
     const epoch = Date.parse(validAt);
-    if (!Number.isFinite(epoch) || epoch < receivedAt - 60 * 60 * 1000) continue;
+    if (!Number.isFinite(epoch) || epoch < receivedAt - 60 * 60 * 1000 || epoch > receivedAt + FORECAST_HORIZON_HOURS * 60 * 60 * 1000) continue;
     const body = match[2];
     const temperature = Number(xmlTagAttributes(body, "temperature").value);
     const wind = Number(xmlTagAttributes(body, "windSpeed").mps);
@@ -242,7 +242,7 @@ export function parseForecastXml(xml, receivedAt) {
   }
   const sorted = [...grouped.values()].sort((a, b) => Date.parse(a.valid_at) - Date.parse(b.valid_at));
   if (!sorted.length) throw new Error("Met Eireann forecast response contained no usable forecast periods");
-  return sorted.slice(0, 120);
+  return sorted.slice(0, 500);
 }
 
 export async function loadForecast(point, now, env = {}) {
