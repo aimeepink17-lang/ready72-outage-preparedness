@@ -195,7 +195,7 @@
     <section class="panel">
       <h2>Sources and limits</h2>
       <ul class="sources">
-        <li><a href="https://www.met.ie/Open_Data/json/" target="_blank" rel="noopener">Met Éireann public warning feed</a> — current warning type, colour, affected counties and validity.</li>
+        <li><a href="https://www.met.ie/Open_Data/json/" target="_blank" rel="noopener">Met Éireann public warning feed</a> — current warning headline, description, type, colour, affected counties and validity; source wording is retained in the details panel.</li>
         <li><a href="https://data.gov.ie/dataset/met-eireann-forecast-api" target="_blank" rel="noopener">Met Éireann point forecast API</a> — 10-day point periods; county views use approximate reference points unless device location is chosen. Forecast and warning data © Met Éireann, used under its <a href="https://www.met.ie/about-us/specialised-services/open-data" target="_blank" rel="noopener">Custom Open Data Licence</a>; current warnings are displayed with forecasts. Forecast readings are summarized into planning indicators, not outage predictions.</li>
         <li>Historical county evidence — ESB Networks FOI outage records for 2021–2024 and year-matched CSO electricity-meter counts. Historical station locations are used as county proxies.</li>
         <li><a href="https://www.gov.ie/en/publication/9e1d7-be-emergency-ready/" target="_blank" rel="noopener">Government emergency preparedness guidance</a> — household 72-hour preparation advice.</li>
@@ -491,7 +491,16 @@
       if (!ranked.some((row) => row.alert_category === selectedCountyCategory)) selectedCountyCategory = "Elevated";
       renderCountyCards(ranked,data);
       const warningList = $("operationsWarnings"); warningList.replaceChildren();
-      for (const warning of (data.warnings || []).filter(w => (w.valid && w.qualifying && !w.rehearsal) || w.rehearsal)) addText(warningList,"li",warning.rehearsal ? `REHEARSAL — ${warning.type} ${warning.level} · ${(warning.counties || []).join(", ")} · simulated Sheet override, not an active Met Éireann warning.` : `${warning.type} ${warning.level} · ${(warning.counties || []).join(", ") || "area not mapped"} · issued ${formatTime(warning.issued)} · onset ${formatTime(warning.onset)} · expires ${formatTime(warning.expiry)}`);
+      for (const warning of (data.warnings || []).filter(w => (w.valid && w.qualifying && !w.rehearsal) || w.rehearsal)) {
+        if (warning.rehearsal) {
+          addText(warningList,"li",`REHEARSAL — ${warning.type} ${warning.level} · ${(warning.counties || []).join(", ")} · simulated Sheet override, not an active Met Éireann warning.`);
+          continue;
+        }
+        const sourceText = [warning.headline, warning.description].filter(Boolean).join(" — ");
+        const sourceArea = (warning.area_descriptions || []).join(", ") || (warning.counties || []).join(", ") || "area not mapped";
+        const timing = `issued ${formatTime(warning.issued)} · onset ${formatTime(warning.onset)} · expires ${formatTime(warning.expiry)}`;
+        addText(warningList,"li",`${sourceText || `${warning.type} ${warning.level}`} · ${sourceArea} · ${timing}`);
+      }
       if (!warningList.childElementCount) addText(warningList,"li","No current warning details were returned.");
     }
     $("ask").addEventListener("click", async () => {
