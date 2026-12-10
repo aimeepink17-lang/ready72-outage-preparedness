@@ -251,7 +251,7 @@ export async function loadForecast(point, now, env = {}) {
     return { source: FORECAST_URL, checkedAt: new Date(now).toISOString(), validThrough: env.TEST_FORECAST_VALID_THROUGH || null, periods: env.TEST_FORECAST_PERIODS, location_basis: point.basis };
   }
   const url = `${FORECAST_URL}?lat=${encodeURIComponent(point.lat.toFixed(4))};long=${encodeURIComponent(point.lon.toFixed(4))}`;
-  const response = await fetch(url, { headers: { "Accept": "application/xml,text/xml" }, signal: AbortSignal.timeout(12000), cf: { cacheTtl: 1800, cacheEverything: true } });
+  const response = await fetch(url, { headers: { "Accept": "application/xml,text/xml" }, signal: AbortSignal.timeout(12000), cf: { cacheTtl: 0, cacheEverything: false } });
   if (!response.ok) throw new Error(`Met Eireann forecast API returned HTTP ${response.status}`);
   const contentType = (response.headers.get("content-type") || "").toLowerCase();
   if (!/(xml|text)/.test(contentType)) throw new Error("Met Eireann forecast API returned an unexpected content type");
