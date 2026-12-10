@@ -158,7 +158,7 @@
     </section>
     <section id="operationsPanel" class="panel" role="tabpanel" aria-labelledby="operationsTab">
       <h2>County outreach decision</h2>
-      <p class="muted campaign-intro">The Campaign Manager asks Operations where seasonal preparedness outreach should focus and when to time it. Historical county evidence sets the baseline, current Met Éireann warnings can raise its alert category, and the 10-day point forecast is a lower-priority timing signal. The Operations team provides the evidence; the Campaign Manager approves the action.</p>
+      <p class="muted campaign-intro">The Campaign Manager approves a quarterly outage-preparedness plan across all 26 counties. Operations supports that decision with historical evidence, then reviews daily forecasts and new or updated warnings to recommend when to reinforce or retime outreach within the same limited capacity. Official warnings can raise a county’s alert category; the 10-day forecast is a lower-priority timing signal.</p>
       <aside class="guide-callout" aria-label="Campaign Manager guide">
         <p><strong>Using this dashboard for the first time?</strong><span class="muted">The guide explains the categories, warning overlays, forecast review thresholds and decision limits.</span></p>
         <a href="./guide.html">Read the Campaign Manager guide →</a>
@@ -174,14 +174,14 @@
       <label for="question">Optional question from the Campaign Manager</label>
       <textarea id="question" maxlength="500" placeholder="Leave blank for the seasonal campaign review, or ask about county priorities, warnings or forecast timing." autocomplete="off"></textarea>
       <button id="ask" type="button">Review county priorities</button>
-      <div id="operationsStatus" class="notice" role="status" aria-live="polite">Each review refreshes the county evidence and current warning feed.</div>
+      <div id="operationsStatus" class="notice" role="status" aria-live="polite">Quarterly plan: review all 26 county baselines. During the quarter, refresh live weather evidence daily and after a relevant warning is issued or updated. Each review fetches a current snapshot; the tool does not monitor feeds or send alerts in the background.</div>
       <h3>Campaign snapshot</h3>
       <div id="campaignSnapshot" class="campaign-snapshot" aria-live="polite"><div class="snapshot-card"><strong>Status</strong><span>Run a review to load current evidence</span></div></div>
       <div class="county-results-heading"><h3>Explore counties by alert category</h3><span id="countyResultCount" class="muted"></span></div>
-      <p class="muted county-results-note">Forecast timing may affect the outreach queue and fill remaining scenario slots after counties with qualifying official warnings. It does not change a county's seasonal rank or alert category.</p>
+      <p class="muted county-results-note">Forecast timing may affect the current shortlist after counties with qualifying official warnings. It does not change seasonal rank or category. Re-running the review refreshes the same capacity scenario; it does not create new daily outreach commitments. Check existing campaign activity before acting.</p>
       <div id="categoryFilters" class="category-filters" role="group" aria-label="Filter counties by alert category"></div>
       <div id="results" class="county-card-grid" aria-live="polite"></div>
-      <details class="disclosure"><summary>How to read the ranking, warning and forecast layers</summary><p class="muted">Seasonal historical rank sets the baseline: ranks 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. A current official warning may reinforce or raise a county’s category; the highest applicable tier applies. The 10-day county point forecast is a lower-priority weather-review and outreach-timing prompt; warned counties are considered first. A card is flagged at gusts ≥75 km/h, complete rolling 6-hour rainfall ≥15 mm, or complete rolling 24-hour rainfall ≥25 mm. Forecast review does not change historical rank or category. Rain totals are shown only when the returned intervals cover the full window. These are scenario assumptions, not Met Éireann warning criteria or validated outage-risk thresholds. Up to three additional-outreach slots is a scenario assumption. Warning ratios are not added or multiplied. The four-metric equal-weight historical rank is a working assumption, not a validated risk score; rates are station-attributed burden, not household outage probabilities.</p></details>
+      <details class="disclosure"><summary>How to read the ranking, warning and forecast layers</summary><p class="muted">Seasonal historical rank sets the baseline: ranks 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. A current official warning may reinforce or raise a county’s category; the highest applicable tier applies. The 10-day county point forecast is a lower-priority weather-review and outreach-timing prompt; warned counties are considered first. A card is flagged at gusts ≥75 km/h, complete rolling 6-hour rainfall ≥15 mm, or complete rolling 24-hour rainfall ≥25 mm. Forecast review does not change historical rank or category. Rain totals are shown only when the returned intervals cover the full window. These are scenario assumptions, not Met Éireann warning criteria or validated outage-risk thresholds. Up to three candidates is a capacity scenario, not three new commitments on every refresh. Check existing campaign activity before acting. Warning ratios are not added or multiplied. The four-metric equal-weight historical rank is a working assumption, not a validated risk score; rates are station-attributed burden, not household outage probabilities.</p></details>
       <details class="disclosure"><summary>AI explanation for the Campaign Manager</summary><p id="answer" class="answer-copy">No explanation yet. Run a review to see the AI’s summary of the computed decision.</p></details>
       <details class="disclosure"><summary>Live warning details</summary><ul id="operationsWarnings" class="muted"></ul><p id="warningSummary" class="muted"></p></details>
       <section class="next-steps-panel" aria-labelledby="nextStepsHeading">
@@ -200,7 +200,7 @@
         <li><a href="https://www.gov.ie/en/publication/9e1d7-be-emergency-ready/" target="_blank" rel="noopener">Government emergency preparedness guidance</a> — household 72-hour preparation advice.</li>
         <li><a href="https://powercheck.esbnetworks.ie/list.html" target="_blank" rel="noopener">ESB PowerCheck</a> — check reported outages.</li>
       </ul>
-      <p class="muted">Forecasts and warnings help with timely preparedness advice; they do not establish that an outage will happen. Historical warning comparisons describe past records and are not a personal prediction. Customer-out counts are repeated interruption instances, not unique households. The Head of Operations remains responsible for campaign decisions.</p>
+      <p class="muted">Forecasts and warnings help with timely preparedness advice; they do not establish that an outage will happen. Historical warning comparisons describe past records and are not a personal prediction. Customer-out counts are repeated interruption instances, not unique households. Operations prepares recommendations; the Campaign Manager approves campaign decisions.</p>
     </section>
   </main>
   <footer>Location permission is optional. Coordinates are used for that forecast request only. If a live source is unavailable, check Met Éireann directly and follow routine preparedness guidance.</footer>
@@ -395,7 +395,7 @@
         for (const [label,text,note] of tileValues) { const tile = document.createElement("div"); tile.className = "county-card-metric"; addText(tile,"strong",label); addText(tile,"span",text); addText(tile,"small",note); tiles.append(tile); }
         card.append(tiles);
         addText(card,"p",row.outreach_action,"county-card-action");
-        const slot = row.campaign_slot ? `Assigned outreach slot ${row.campaign_slot} of ${data.campaign_capacity}` : row.current_warning ? `Warning eligible · not selected within the ${data.campaign_capacity}-slot scenario capacity` : "No live-warning outreach slot assigned";
+        const slot = row.campaign_slot ? `Recommended candidate ${row.campaign_slot} of ${data.campaign_capacity} in this review` : row.current_warning ? `Warning eligible · outside this review’s ${data.campaign_capacity}-candidate scenario` : "No live-warning candidate in this review";
         addText(card,"p",slot,"county-card-slot");
         const details = document.createElement("details"); details.className = "metric-details";
         addText(details,"summary","More evidence and caveats");
@@ -479,7 +479,7 @@
         ["Counties raised by warning", String(upgradedCount)],
         ["Forecast weather reviews", `${weatherReviewCount} total · ${forecastSoonCount} within 72 hours · ${forecastLaterCount} in days 4–10`],
         ["Highest 10-day forecast readings", peakForecastText],
-        ["Campaign outreach slots assigned", `${selectedCount} of ${value(data.campaign_capacity)}`]
+        ["Candidates recommended this review", `${selectedCount} of ${value(data.campaign_capacity)}`]
       ];
       for (const [label, text] of cards) { const card = document.createElement("div"); card.className = "snapshot-card"; addText(card,"strong",label); addText(card,"span",text); snapshot.append(card); }
       addText(snapshot,"p",`Warnings and forecast refreshed ${formatTime(data.sources?.checked_at_utc)}; forecast checked ${formatTime(data.sources?.forecast_checked_at_utc)} through ${formatTime(data.sources?.forecast_window_through)}. Warning county counts include only qualifying warnings mapped to the Sheet.`,"muted");
@@ -504,3 +504,4 @@
   </script>
 </body>
 </html>
+
