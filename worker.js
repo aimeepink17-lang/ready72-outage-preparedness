@@ -475,6 +475,7 @@ function warningAlertLevel(warning) {
 
 function warningEvidenceContext(warning, evidenceRows) {
   const hazard = evidenceHazardKey(warning.hazard);
+  const level = String(warning.level || "").toLowerCase();
   const evidence = evidenceRows.find((row) => evidenceHazardKey(row.hazard) === hazard && normalized(row.warning_level) === normalized(warning.level));
   if (!evidence || sheetNumber(evidence.warning_periods_count) === 0) return "no usable archived estimate for this warning colour; category reflects the official severity rule only";
   const count = sheetNumber(evidence.warning_periods_count);
