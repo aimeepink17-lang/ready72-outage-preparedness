@@ -60,6 +60,7 @@
     .county-card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); gap:12px; }
     .county-card { border:1px solid var(--line); border-radius:12px; padding:15px; background:#fbfdfe; }
     .county-card-header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+    .county-priority { margin-top:5px; padding:8px 10px; border-radius:8px; background:#eef5f7; color:var(--navy); font-size:.88rem; font-weight:700; }
     .county-card h4 { margin:0 0 4px; color:var(--navy); font-size:1.08rem; }
     .county-rank { color:var(--muted); font-size:.86rem; }
     .county-card .alert-tag { font-size:.83rem; }
@@ -72,6 +73,18 @@
     .county-card-metric small { display:block; margin-top:4px; color:var(--muted); font-size:.76rem; line-height:1.4; overflow-wrap:anywhere; }
     .county-card-slot { margin:9px 0; font-size:.9rem; font-weight:650; }
     .county-card-action { margin:0; }
+    .allocation-callout { margin:12px 0; padding:12px; border:1px solid #b9d8df; border-left:4px solid var(--teal); border-radius:9px; background:#f0f8f9; }
+    .allocation-callout strong,.allocation-callout span,.allocation-callout small { display:block; }
+    .allocation-callout strong { color:var(--navy); }
+    .allocation-callout span { margin-top:3px; font-weight:700; }
+    .allocation-callout small { margin-top:5px; color:var(--muted); line-height:1.45; }
+    .county-card-live { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:9px; margin:11px 0; }
+    .county-live-item { padding:10px 11px; border:1px solid #e0e8ed; border-radius:9px; background:#f7fafb; }
+    .county-live-item strong,.county-live-item span,.county-live-item small { display:block; }
+    .county-live-item strong { color:var(--muted); font-size:.7rem; letter-spacing:.045em; text-transform:uppercase; }
+    .county-live-item span { margin-top:4px; color:var(--navy); font-weight:700; }
+    .county-live-item small { margin-top:4px; color:var(--muted); font-size:.78rem; line-height:1.4; }
+    .allocation-summary { margin:12px 0 16px; }
     .metric-details summary { color:#075f78; cursor:pointer; font-weight:650; }
     .metric-details dl { display:grid; grid-template-columns:minmax(0,1fr); gap:3px; margin:10px 0 2px; font-size:.85rem; }
     .metric-details dt { color:var(--muted); }
@@ -177,12 +190,14 @@
       <button id="ask" type="button">Review county priorities</button>
       <div id="operationsStatus" class="notice" role="status" aria-live="polite">Quarterly plan: review all 26 county baselines. During the quarter, refresh live weather evidence daily and after a relevant warning is issued or updated. Each review fetches a current snapshot; the tool does not monitor feeds or send alerts in the background.</div>
       <h3>Campaign snapshot</h3>
+      <p class="section-note"><strong>What is limited?</strong> Routine preparedness guidance remains available in all 26 counties. Operations plans three seasonal enhanced-outreach packages for the quarter, then may recommend up to two additional reserve packages when new conditions need focused work. One package means a county-tailored preparedness message, local-partner distribution and a follow-up check. This models limited staff time, partner coordination and communications capacity; actual READY72 capacity was not supplied, so the 3 + 2 limit is a transparent prototype assumption for Campaign Manager approval.</p>
       <div id="campaignSnapshot" class="campaign-snapshot" aria-live="polite"><div class="snapshot-card"><strong>Status</strong><span>Run a review to load current evidence</span></div></div>
+      <div id="allocationSummary" class="section-note allocation-summary" aria-live="polite">Run a review to see the three seasonal baseline packages, any of up to two additional reserve recommendations, and any overflow candidates. Baseline counties are not displaced automatically. The Campaign Manager approves any change.</div>
       <div class="county-results-heading"><h3>Explore counties by alert category</h3><span id="countyResultCount" class="muted"></span></div>
-      <p class="muted county-results-note">Forecast timing may affect the current shortlist after counties with qualifying official warnings. It does not change seasonal rank or category. Re-running the review refreshes the same capacity scenario; it does not create new daily outreach commitments. Check existing campaign activity before acting.</p>
+      <p class="muted county-results-note">A qualifying warning outside the baseline may be recommended for a reserve package; a forecast review within 72 hours may use a remaining reserve. Days 4–10 only stage draft content for a later recheck. Nothing automatically removes a baseline county. If more than two counties qualify, overflow is listed for the Campaign Manager to decide.</p>
       <div id="categoryFilters" class="category-filters" role="group" aria-label="Filter counties by alert category"></div>
       <div id="results" class="county-card-grid" aria-live="polite"></div>
-      <details class="disclosure"><summary>How to read the ranking, warning and forecast layers</summary><p class="muted">Seasonal historical rank sets the baseline: ranks 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. A current official warning may reinforce or raise a county’s category; the highest applicable tier applies. The 10-day county point forecast is a lower-priority weather-review and outreach-timing prompt; warned counties are considered first. A card is flagged at gusts ≥75 km/h, complete rolling 6-hour rainfall ≥15 mm, or complete rolling 24-hour rainfall ≥25 mm. Forecast review does not change historical rank or category. Rain totals are shown only when the returned intervals cover the full window. These are scenario assumptions, not Met Éireann warning criteria or validated outage-risk thresholds. Up to three candidates is a capacity scenario, not three new commitments on every refresh. Check existing campaign activity before acting. Warning ratios are not added or multiplied. The four-metric equal-weight historical rank is a working assumption, not a validated risk score; rates are station-attributed burden, not household outage probabilities.</p></details>
+      <details class="disclosure"><summary>How to read the ranking, warning and forecast layers</summary><p class="muted">Seasonal historical rank sets the baseline: ranks 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. A current official warning may reinforce or raise a county’s category; the highest applicable tier applies. The 10-day county point forecast is a lower-priority review prompt: a flag within 72 hours may nominate a reserve package after official warnings, while days 4–10 only stage draft content. A card is flagged at gusts ≥75 km/h, complete rolling 6-hour rainfall ≥15 mm, or complete rolling 24-hour rainfall ≥25 mm. Forecast review does not change historical rank or category. These are scenario assumptions, not official warning criteria or validated outage-risk thresholds. The plan is three seasonal baseline packages plus up to two reserves; baseline counties are never displaced automatically. Further candidates appear as overflow for the manager. Check existing campaign activity before acting. Warning ratios are not added or multiplied. The four-metric equal-weight historical rank is a working assumption, not a validated risk score; rates are station-attributed burden, not household outage probabilities.</p></details>
       <details class="disclosure"><summary>AI explanation for the Campaign Manager</summary><p id="answer" class="answer-copy">No explanation yet. Run a review to see the AI’s summary of the computed decision.</p></details>
       <details class="disclosure"><summary>Live warning details</summary><ul id="operationsWarnings" class="muted"></ul><p id="warningSummary" class="muted"></p></details>
       <section class="next-steps-panel" aria-labelledby="nextStepsHeading">
@@ -201,6 +216,7 @@
         <li><a href="https://www.gov.ie/en/publication/9e1d7-be-emergency-ready/" target="_blank" rel="noopener">Government emergency preparedness guidance</a> — household 72-hour preparation advice.</li>
         <li><a href="https://powercheck.esbnetworks.ie/list.html" target="_blank" rel="noopener">ESB PowerCheck</a> — check reported outages.</li>
       </ul>
+      <p class="muted">The API is provided on a best-effort basis. Met Éireann accepts no liability for errors or omissions. Use the linked official warning and forecast pages for the source information.</p>
       <p class="muted">Forecasts and warnings help with timely preparedness advice; they do not establish that an outage will happen. Historical warning comparisons describe past records and are not a personal prediction. Customer-out counts are repeated interruption instances, not unique households. Operations prepares recommendations; the Campaign Manager approves campaign decisions.</p>
     </section>
   </main>
@@ -361,7 +377,7 @@
         const card = document.createElement("article"); card.className = "county-card";
         const header = document.createElement("div"); header.className = "county-card-header";
         const name = document.createElement("div");
-        addText(name,"h4",row.county); addText(name,"div",`Outreach queue #${row.outreach_queue_rank} · seasonal priority #${row.priority_rank} of 26` ,"county-rank");
+        addText(name,"h4",row.county); addText(name,"div",`Recommendation queue #${row.outreach_queue_rank || "—"}` ,"county-rank");
         const category = document.createElement("span");
         category.className = `alert-tag ${row.alert_level === 3 ? "alert-high" : row.alert_level === 2 ? "alert-elevated" : row.alert_level === 1 ? "alert-watch" : "alert-bau"}`;
         category.textContent = row.alert_category;
@@ -374,6 +390,7 @@
           badges.append(review);
         }
         header.append(name,badges); card.append(header);
+        addText(card,"div",`Seasonal rank #${row.priority_rank} of 26 · mean component rank ${value(row.priority_mean_component_rank)} · 2021–2023 sensitivity #${row.priority_rank_2021_23_sensitivity}`,"county-priority");
         addText(card,"div",`Baseline category: ${row.baseline_alert_category}`,"muted");
         const tiles = document.createElement("div"); tiles.className = "county-card-metrics";
         const warningLabel = row.current_warning ? `${row.rehearsal ? "REHEARSAL · " : ""}${row.hazard_summary}${row.rehearsal ? " · not an active Met Éireann warning" : ""}` : "No qualifying warning mapped";
@@ -385,20 +402,31 @@
         const forecastNote = forecast.available
           ? `${(forecast.review_reasons || []).map((item) => item.reason).join("; ") || "No review threshold met"} · ${forecast.timing || "No timing signal"}`
           : "10-day county forecast unavailable";
+        const denominator = value(row.seasonal_meter_years_2021_24);
         const tileValues = [
-          ["Seasonal priority",`#${row.priority_rank} / 26`,`Primary 2021–2024 · 2021–2023 sensitivity #${row.priority_rank_2021_23_sensitivity}`],
-          ["Fault rate",`${value(row.fault_rate_per_10000_season_meter_years)} / 10,000 meter-years`,`Season-adjusted · component rank #${row.fault_rate_rank_2021_24}`],
-          ["Customer interruptions",`${value(row.instances_per_10000_season_meter_years)} / 10,000 meter-years`,`Recorded interruption instances · rank #${row.instances_rank_2021_24}`],
-          ["Fault events over 72 hours",`${value(row.fault_events_over_72h)} recorded`,`Rate ${value(row.over72_rate_per_10000_season_meter_years)} / 10,000 meter-years · rank #${row.over72_rank_2021_24}`],
-          ["Customer-hours lost",`${value(row.customer_hours_rate_per_10000_season_meter_years)} / 10,000 meter-years`,`Season-adjusted · component rank #${row.customer_hours_rank_2021_24}`],
-          ["Official warning",warningLabel,"Met Éireann warning feed; shown separately from forecast review"],
-          ["10-day forecast review",forecast.weather_review ? "Review recommended" : forecast.available ? "No threshold met" : "Forecast unavailable",`${gustLabel} · ${rain6hLabel} · ${rain24hLabel} · ${forecastNote}`]
+          ["Fault-event rate",value(row.fault_rate_per_10000_season_meter_years),`${value(row.seasonal_fault_events_2021_24)} Fault events ÷ ${denominator} seasonal meter-years × 10,000 · rank #${row.fault_rate_rank_2021_24}`],
+          ["Reported interruption instances",value(row.instances_per_10000_season_meter_years),`${value(row.seasonal_customer_interruption_instances)} event-level customer-out instances · rank #${row.instances_rank_2021_24}`],
+          ["Fault events over 72 hours",`${value(row.fault_events_over_72h)} events`,`${value(row.over72_rate_per_10000_season_meter_years)} per 10,000 seasonal meter-years · rank #${row.over72_rank_2021_24}`],
+          ["Customer-hours-lost rate",value(row.customer_hours_rate_per_10000_season_meter_years),`${value(row.customer_hours_lost)} reported field total ÷ ${denominator} seasonal meter-years × 10,000 · rank #${row.customer_hours_rank_2021_24}`]
         ];
         for (const [label,text,note] of tileValues) { const tile = document.createElement("div"); tile.className = "county-card-metric"; addText(tile,"strong",label); addText(tile,"span",text); addText(tile,"small",note); tiles.append(tile); }
         card.append(tiles);
+        const live = document.createElement("div"); live.className = "county-card-live";
+        const warningItem = document.createElement("div"); warningItem.className = "county-live-item";
+        addText(warningItem,"strong","Official warning"); addText(warningItem,"span",warningLabel);
+        addText(warningItem,"small","Met Éireann source · separate from forecast review"); live.append(warningItem);
+        const forecastItem = document.createElement("div"); forecastItem.className = "county-live-item";
+        addText(forecastItem,"strong","10-day forecast review");
+        addText(forecastItem,"span",forecast.weather_review ? "Review recommended" : forecast.available ? "No threshold met" : "Forecast unavailable");
+        addText(forecastItem,"small",`${gustLabel} · ${rain6hLabel} · ${rain24hLabel} · ${forecastNote}`); live.append(forecastItem);
+        card.append(live);
         addText(card,"p",row.outreach_action,"county-card-action");
-        const slot = row.campaign_slot ? `Recommended candidate ${row.campaign_slot} of ${data.campaign_capacity} in this review` : row.current_warning ? `Warning eligible · outside this review’s ${data.campaign_capacity}-candidate scenario` : "No live-warning candidate in this review";
-        addText(card,"p",slot,"county-card-slot");
+        const allocation = document.createElement("div"); allocation.className = "allocation-callout";
+        addText(allocation,"strong",row.baseline_campaign_slot ? `Seasonal baseline package ${row.baseline_campaign_slot} of ${data.campaign_effective_baseline_capacity || 3}` : row.campaign_surge_slot ? `Additional reserve package ${row.campaign_surge_slot} of ${data.campaign_effective_surge_capacity || 2}` : row.current_warning && (data.campaign_surge_overflow || []).some((candidate) => candidate.county === row.county) ? "Warning candidate · reserve capacity exceeded" : "No focused package recommended this review");
+        const baselineLabel = row.baseline_campaign_slot ? "Baseline retained" : row.campaign_surge_slot ? "Additional to baseline" : "Routine advice remains available";
+        addText(allocation,"span",`${row.campaign_selection_basis || "Not selected"} · ${baselineLabel}`);
+        addText(allocation,"small",row.allocation_note || "Campaign Manager approval required; nothing is sent.");
+        card.append(allocation);
         const details = document.createElement("details"); details.className = "metric-details";
         addText(details,"summary","More evidence and caveats");
         const metrics = [
@@ -411,6 +439,12 @@
           ["Forecast retrieval", `Checked ${formatTime(forecast.checked_at_utc)} · model updated ${formatTime(forecast.updated_at)} · outlook through ${formatTime(forecast.through)} · ${forecast.source || "Met Éireann point forecast"}`],
           ["Prototype weather review thresholds", "Flag review at gust ≥75 km/h, complete rolling 6-hour rainfall ≥15 mm, or complete rolling 24-hour rainfall ≥25 mm. Forecast review does not change county rank/category and is not an official warning or outage probability."],
           ["Outreach allocation", row.allocation_note || "No allocation note returned."],
+          ["Seasonal exposure denominator", `${denominator} meter-years: the sum of corresponding annual CSO meter counts adjusted by each season's share of that calendar year.`],
+          ["Four-metric composite", `Mean component rank ${value(row.priority_mean_component_rank)} = (${row.fault_rate_rank_2021_24} + ${row.instances_rank_2021_24} + ${row.over72_rank_2021_24} + ${row.customer_hours_rank_2021_24}) ÷ 4. Primary rank #${row.priority_rank}; 2021–2023 sensitivity #${row.priority_rank_2021_23_sensitivity}.`],
+          ["Fault-event rate check", `${value(row.seasonal_fault_events_2021_24)} ÷ ${denominator} × 10,000 = ${value(row.fault_rate_per_10000_season_meter_years)}.`],
+          ["Interruption-instance definition", "Sum of the reported customers-out field across mapped Fault rows. The same person can be counted in multiple events; it is not a unique-customer total."],
+          ["Over-72-hour definition", "Mapped Fault rows with supplied/calculated duration strictly greater than 72 hours. This is not proof that any household was continuously without power for that period."],
+          ["Customer-hours-lost definition", "Sum of the ESB CUSTOMER_HOURS_LOST field on mapped Fault rows. The FOI release did not include a data dictionary; the tool reports the field as supplied and does not infer extra meaning."],
           ["All-year Fault-rate rank", `${row.all_year_fault_rate_rank_2021_24} of 26 · annual top-five appearances ${row.annual_top5_appearances}/4`],
           ["Interruption-instance rate", `${value(row.instances_per_10000_season_meter_years)} per 10,000 meter-years · rank ${row.instances_rank_2021_24}`],
           ["Events over 72 hours", `${value(row.fault_events_over_72h)} · rank ${row.over72_rank_2021_24}`],
@@ -423,19 +457,19 @@
       }
     }
     function renderSuggestedNextSteps(ranked) {
-      const highAlert = ranked.filter((row) => row.alert_category === "High alert")
-        .sort((a,b) => a.outreach_queue_rank - b.outreach_queue_rank).slice(0,3);
+      const selectedPackages = ranked.filter((row) => row.campaign_slot)
+        .sort((a,b) => a.campaign_slot - b.campaign_slot);
       const within72 = ranked.filter((row) => row.forecast_timing?.signal_level === 2);
       const days410 = ranked.filter((row) => row.forecast_timing?.signal_level === 1);
-      const names = highAlert.map((row) => row.county);
-      const sms = names.length
-        ? `AI could draft a short warning-specific SMS for opted-in subscribers in the top ${names.length} High Alert county or counties: ${names.join(", ")}. Include the warning validity, official preparation link and ESB PowerCheck. Manager approval required.`
-        : "No county is High Alert in this review. If an official warning raises a county to High Alert, draft a warning-specific SMS for opted-in subscribers in up to the top three High Alert counties.";
+      const packages = selectedPackages.map((row) => `${row.county} (${row.campaign_selection_basis})`);
+      const sms = packages.length
+        ? `AI could draft a county-specific preparedness SMS for the recommended package counties: ${packages.join("; ")}. Tailor the wording to any live warning; otherwise use seasonal preparedness advice. Send only to opted-in recipients after manager approval.`
+        : "No enhanced-outreach package is available in this review. Keep routine preparedness information available to all counties.";
       const forecast = within72.length || days410.length
         ? `${within72.length} county weather-review flag(s) fall within 72 hours and ${days410.length} in days 4–10. AI could prepare a draft earlier, then refresh it as the forecast changes. Forecast review stays below official warnings and does not raise categories.`
         : "No county currently meets a forecast weather-review threshold. Recheck the 10-day outlook on the next review; it can help prepare campaign material earlier, but cannot raise a category.";
       const steps = [
-        ["SMS alert draft", sms],
+        ["Targeted SMS draft", sms],
         ["County email tips", "AI could create a matching county email with warning-specific advice, the 72-hour household checklist, and links to official sources. Send only to verified, opted-in recipients after review."],
         ["Use forecast lead time", forecast],
         ["Approve before sending", "Operations checks the live warning, county mapping, forecast update time and draft. The Campaign Manager approves recipients, wording and timing; a separate messaging service would handle delivery."]
@@ -474,6 +508,15 @@
         : "No usable county forecasts returned";
       const seasonLabel = String(data.season || $("campaignSeason").value).replace(/^./, (c) => c.toUpperCase());
       const snapshot = $("campaignSnapshot"); snapshot.replaceChildren();
+      const baselinePackages = ranked.filter((row) => row.baseline_campaign_slot)
+        .sort((a,b) => a.baseline_campaign_slot - b.baseline_campaign_slot)
+        .map((row) => `${row.baseline_campaign_slot}. ${row.county}`).join(" · ") || "None (capacity is zero)";
+      const currentPackages = ranked.filter((row) => row.campaign_slot)
+        .sort((a,b) => a.campaign_slot - b.campaign_slot);
+      const reservePackages = ranked.filter((row) => row.campaign_surge_slot)
+        .sort((a,b) => a.campaign_surge_slot - b.campaign_surge_slot);
+      const packageNames = currentPackages.map((row) => `${row.baseline_campaign_slot ? `B${row.baseline_campaign_slot}` : `R${row.campaign_surge_slot}`}. ${row.county} (${row.campaign_selection_basis})`).join(" · ") || "None (capacity is zero)";
+      const overflow = data.campaign_surge_overflow || [];
       const cards = [
         ["Season reviewed", seasonLabel],
         ["Baseline categories", `${baselineCounts.Elevated} Elevated · ${baselineCounts.Watch} Watch · ${baselineCounts["Business as usual"]} Business as usual`],
@@ -483,10 +526,13 @@
         ["Counties raised by warning", String(upgradedCount)],
         ["Forecast weather reviews", `${weatherReviewCount} total · ${forecastSoonCount} within 72 hours · ${forecastLaterCount} in days 4–10`],
         ["Highest 10-day forecast readings", peakForecastText],
-        ["Candidates recommended this review", `${selectedCount} of ${value(data.campaign_capacity)}`]
+        ["Seasonal baseline packages", `${baselinePackages} · ${ranked.filter((row) => row.baseline_campaign_slot).length} of ${value(data.campaign_effective_baseline_capacity || 3)} planned`],
+        ["Reserve packages recommended", `${reservePackages.length} of ${value(data.campaign_effective_surge_capacity || 2)} · ${reservePackages.map((row) => row.county).join(", ") || "none"}`],
+        ["Additional warning candidates", `${overflow.length}${overflow.length ? ` · ${overflow.map((row) => row.county).join(", ")}` : " · none"}`]
       ];
       for (const [label, text] of cards) { const card = document.createElement("div"); card.className = "snapshot-card"; addText(card,"strong",label); addText(card,"span",text); snapshot.append(card); }
       addText(snapshot,"p",`Warnings and forecast refreshed ${formatTime(data.sources?.checked_at_utc)}; forecast checked ${formatTime(data.sources?.forecast_checked_at_utc)} through ${formatTime(data.sources?.forecast_window_through)}. Warning county counts include only qualifying warnings mapped to the Sheet.`,"muted");
+      $("allocationSummary").textContent = `Quarterly baseline (3 planned): ${baselinePackages}. Additional reserve (up to 2): ${reservePackages.map((row) => `R${row.campaign_surge_slot}. ${row.county} (${row.campaign_selection_basis})`).join(" · ") || "none this review"}. Overflow candidates: ${overflow.map((row) => row.county).join(", ") || "none"}. A package adds a tailored county message, local-partner distribution and follow-up review. Baseline counties are not displaced automatically; the Campaign Manager decides whether to approve reserve or overflow action. Routine advice stays available in every county. Nothing is sent.`;
       renderSuggestedNextSteps(ranked);
       if (!ranked.some((row) => row.alert_category === selectedCountyCategory)) selectedCountyCategory = "Elevated";
       renderCountyCards(ranked,data);
