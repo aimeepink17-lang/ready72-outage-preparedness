@@ -58,6 +58,7 @@
     .metric-details dt { color:var(--muted); }
     .metric-details dd { margin:0; font-weight:600; }
     .section-note { padding:12px 14px; border:1px solid #d5e0e8; border-radius:10px; background:#f7fafb; }
+    #answer { white-space:pre-line; }
     .alert-tag { display:inline-block; padding:2px 8px; border-radius:999px; font-weight:700; white-space:nowrap; }
     .alert-bau { background:#e9eef2; color:#405466; }
     .alert-watch { background:#fff3d4; color:#795400; }
@@ -281,7 +282,9 @@
       } finally { $("askArea").disabled = false; }
     });
     function renderOperations(data) {
-      $("answer").textContent = data.answer || data.deterministic_summary || "No recommendation returned."; $("answer").classList.remove("muted");
+      const answer = String(data.answer || data.deterministic_summary || "No recommendation returned.")
+        .replace(/\s-\s+\*\*/g, "\n• ").replace(/\*\*/g, "").replace(/^\s*-\s/gm, "• ");
+      $("answer").textContent = answer; $("answer").classList.remove("muted");
       $("warningSummary").textContent = data.warning_summary || ""; $("rankingSummary").textContent = data.ranking_summary || "";
       const list = $("results"); list.replaceChildren();
       for (const row of data.ranked_counties || []) {
