@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08243d">
+  <title>READY72 | Power outage preparedness</title>
+  <style>
+    :root { color-scheme:light; --navy:#08243d; --ink:#17324b; --muted:#5e7387; --teal:#007f83; --gold:#a96d00; --line:#d5e0e8; --paper:#f4f7f9; --white:#fff; --red:#9f2d27; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    header { background:var(--navy); color:var(--white); padding:28px max(24px,calc((100vw - 1060px)/2)); }
+    .eyebrow { color:#80e1dc; font-size:.78rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+    h1 { margin:.3rem 0 .4rem; font-size:clamp(1.7rem,4vw,2.4rem); line-height:1.15; }
+    header p { margin:0; max-width:760px; color:#d5e5ee; }
+    main { width:min(1060px,100% - 32px); margin:28px auto 56px; }
+    .tabs { display:flex; gap:10px; margin-bottom:18px; }
+    section.panel { background:var(--white); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:18px; }
+    section[hidden] { display:none; }
+    h2 { font-size:1.2rem; margin:0 0 12px; color:var(--navy); }
+    h3 { font-size:1rem; margin:20px 0 8px; color:var(--navy); }
+    label { display:block; font-weight:650; margin:0 0 8px; }
+    select,textarea { width:100%; border:1px solid #9db1c1; border-radius:9px; padding:12px; font:inherit; color:var(--ink); background:white; }
+    textarea { min-height:114px; resize:vertical; }
+    select:focus,textarea:focus,button:focus-visible { outline:3px solid #80e1dc; outline-offset:2px; }
+    button { border:0; border-radius:8px; padding:10px 16px; margin:10px 8px 0 0; color:white; background:var(--teal); font:inherit; font-weight:700; cursor:pointer; }
+    button.secondary { color:var(--navy); background:#e5eff4; }
+    button[aria-selected="true"] { background:var(--navy); }
+    button:disabled { opacity:.65; cursor:wait; }
+    .notice { margin-top:14px; padding:12px 14px; border-left:4px solid var(--gold); background:#fff8e9; }
+    .notice.error { border-color:var(--red); background:#fff0ee; }
+    .muted { color:var(--muted); font-size:.92rem; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; }
+    .card { border:1px solid var(--line); border-radius:10px; padding:14px; background:#fbfdfe; }
+    .card strong { color:var(--navy); }
+    #customerAdvice,#warningsList,#results { margin:0; padding-left:20px; }
+    li { margin:0 0 9px; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    th,td { text-align:left; border-bottom:1px solid var(--line); padding:8px; vertical-align:top; }
+    th { color:var(--navy); }
+    .table-wrap { overflow-x:auto; }
+    .alert-tag { display:inline-block; padding:2px 8px; border-radius:999px; font-weight:700; white-space:nowrap; }
+    .alert-bau { background:#e9eef2; color:#405466; }
+    .alert-watch { background:#fff3d4; color:#795400; }
+    .alert-elevated { background:#ffe3c2; color:#813f00; }
+    .alert-high { background:#ffe0de; color:#8d211b; }
+    .sources a { color:#075f78; overflow-wrap:anywhere; }
+    .sources li { margin-bottom:8px; }
+    footer { width:min(1060px,100% - 32px); margin:-32px auto 32px; color:var(--muted); font-size:.88rem; }
+    @media (max-width:760px) { header { padding:24px; } .tabs { flex-wrap:wrap; } section.panel { padding:17px; } th,td { padding:6px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">READY72 · Preparedness decision support</div>
+    <h1>Power outage preparedness, guided by local conditions</h1>
+    <p>Check local weather warnings and forecast conditions, see historical county context, and prepare ahead. This tool does not confirm an outage or forecast one.</p>
+  </header>
+  <main>
+    <nav class="tabs" role="tablist" aria-label="Choose a view">
+      <button id="customerTab" role="tab" aria-selected="true" aria-controls="customerPanel">Customer advice</button>
+      <button id="operationsTab" class="secondary" role="tab" aria-selected="false" aria-controls="operationsPanel">Campaign planning</button>
+    </nav>
+    <section id="customerPanel" class="panel" role="tabpanel" aria-labelledby="customerTab">
+      <h2>Advice for your area</h2>
+      <label for="countySelect">Choose your county</label>
+      <select id="countySelect"><option value="">Select a county</option></select>
+      <p class="muted">The county selection provides historical context and county warnings. The forecast uses an approximate county reference point unless you choose to share your device location for this request.</p>
+      <button id="useLocation" class="secondary" type="button">Use my current location for the forecast</button>
+      <button id="clearLocation" class="secondary" type="button" hidden>Remove location</button>
+      <span id="locationStatus" class="muted">Location is not shared.</span><br>
+      <button id="checkCustomer" type="button">Check my area</button>
+      <div id="customerStatus" class="notice" role="status" aria-live="polite">Choose a county to check live conditions and historical context.</div>
+      <div id="customerResults" hidden>
+        <h3>Current warnings</h3>
+        <p id="customerWarningSummary" class="muted"></p>
+        <ul id="warningsList"></ul>
+        <h3>10-day forecast outlook</h3>
+        <p id="forecastMeta" class="muted"></p>
+        <div id="forecastError" class="notice error" hidden></div>
+        <p class="muted">One row per Irish local date. Temperature and gust summarize returned forecast times; precipitation is the wettest reported interval, not a daily total.</p>
+        <div class="table-wrap"><table><thead><tr><th>Date</th><th>Forecast conditions</th><th>High / low* (°C)</th><th>Max gust* (km/h)</th><th>Wettest interval (mm)</th></tr></thead><tbody id="forecastRows"></tbody></table></div>
+        <h3>Historical county context (2021–2024)</h3>
+        <div id="historicalCard" class="card"></div>
+      <p class="muted">The seasonal county rank uses 2021–2024 data, including 2024. The 2021–2023 rank is shown as a sensitivity check. These are area-level historical comparisons, not household risk estimates.</p>
+        <h3>Historical evidence for current warning types</h3>
+        <div id="warningEvidence" class="grid"></div>
+        <h3>What you can do</h3>
+        <ul id="customerAdvice"></ul>
+        <h3>Ask READY72 about your area</h3>
+        <p class="muted">Each question triggers a fresh county-level check of the Sheet, current warnings and forecast. Questions are answered one at a time; the tool does not keep a conversation history.</p>
+        <label for="customerQuestion">Your question</label>
+        <textarea id="customerQuestion" maxlength="500" placeholder="For example: What should my household prepare for in the next few days?" autocomplete="off"></textarea>
+        <button id="askArea" type="button">Ask about this county</button>
+        <div id="customerChatStatus" class="notice" role="status" aria-live="polite">Choose a county and enter a question.</div>
+        <h4>READY72 answer</h4>
+        <p id="customerAnswer" class="muted">No question has been answered yet.</p>
+      </div>
+    </section>
+    <section id="operationsPanel" class="panel" role="tabpanel" aria-labelledby="operationsTab" hidden>
+      <h2>County outreach decision</h2>
+      <p class="muted">Every county receives a seasonal baseline category (ranks 1–7 Elevated, 8–19 Watch, 20–26 Business as usual). Current Met Éireann warning type and colour can reinforce or raise that category; High alert is the maximum. All 26 remain visible with the historical rank unchanged. The prototype allocates up to three additional-outreach slots to warned counties, ordered by alert category and then historical rank. Three slots is a scenario assumption. The four-metric equal-weight historical rank is a working assumption, not a validated risk score.</p>
+      <p class="muted">Operations Manager questions refresh the county and seasonal Sheet evidence, current Met Éireann warnings and archived warning comparisons. The model explains the computed decision; it does not rank or allocate. The 10-day forecast appears in Customer advice and can guide household planning, but forecast-only conditions do not raise campaign categories or alter the historical county order.</p>
+      <label for="campaignSeason">Season to review</label>
+      <select id="campaignSeason">
+        <option value="current">Current season</option>
+        <option value="winter">Winter (Dec–Feb)</option>
+        <option value="spring">Spring (Mar–May)</option>
+        <option value="summer">Summer (Jun–Aug)</option>
+        <option value="autumn">Autumn (Sep–Nov)</option>
+      </select>
+      <label for="question">Ask about the campaign decision</label>
+      <textarea id="question" maxlength="500" placeholder="For example: Explain the seasonal ranking and current warning overlay." autocomplete="off"></textarea>
+      <button id="ask" type="button">Check the evidence</button>
+      <div id="operationsStatus" class="notice" role="status" aria-live="polite">Ask about the all-county campaign decision. Each request refreshes its historical Sheet inputs and current warning feed.</div>
+      <h3>Recommendation</h3><p id="answer" class="muted">No check has been run yet.</p>
+      <p id="warningSummary" class="muted"></p>
+      <p id="rankingSummary" class="muted"></p>
+      <div class="table-wrap"><table><thead><tr><th>Outreach queue</th><th>County</th><th>Alert category (baseline)</th><th>Campaign slot</th><th>Why this category</th><th>Sheet note / row caveat</th><th>Current warning</th><th>Historical seasonal rank / 2021–2023 sensitivity</th><th>Season Fault rate / rank</th><th>All-year Fault-rate rank / annual top five</th><th>Interruption-instance rate / rank</th><th>&gt;72-hour events / rank</th><th>Customer-hours rate / rank</th><th>Outreach message</th></tr></thead><tbody id="results"></tbody></table></div>
+      <h3>Current warning details</h3><ul id="operationsWarnings" class="muted"></ul>
+    </section>
+    <section class="panel">
+      <h2>Sources and limits</h2>
+      <ul class="sources">
+        <li><a href="https://www.met.ie/Open_Data/json/" target="_blank" rel="noopener">Met Éireann public warning feed</a> — current warning type, colour, affected counties and validity.</li>
+        <li><a href="https://data.gov.ie/dataset/met-eireann-forecast-api" target="_blank" rel="noopener">Met Éireann point forecast API</a> — point forecast periods; the county forecast uses an approximate reference point unless device location is chosen.</li>
+        <li>Historical county evidence — ESB Networks FOI outage records for 2021–2024 and year-matched CSO electricity-meter counts. Historical station locations are used as county proxies.</li>
+        <li><a href="https://www.gov.ie/en/publication/9e1d7-be-emergency-ready/" target="_blank" rel="noopener">Government emergency preparedness guidance</a> — household 72-hour preparation advice.</li>
+        <li><a href="https://powercheck.esbnetworks.ie/list.html" target="_blank" rel="noopener">ESB PowerCheck</a> — check reported outages.</li>
+      </ul>
+      <p class="muted">Forecasts and warnings help with timely preparedness advice; they do not establish that an outage will happen. Historical warning comparisons describe past records and are not a personal prediction. Customer-out counts are repeated interruption instances, not unique households. The Head of Operations remains responsible for campaign decisions.</p>
+    </section>
+  </main>
+  <footer>Location permission is optional. Coordinates are used for that forecast request only. If a live source is unavailable, check Met Éireann directly and follow routine preparedness guidance.</footer>
+  <script src="config.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const counties = ["Carlow","Cavan","Clare","Cork","Donegal","Dublin","Galway","Kerry","Kildare","Kilkenny","Laois","Leitrim","Limerick","Longford","Louth","Mayo","Meath","Monaghan","Offaly","Roscommon","Sligo","Tipperary","Waterford","Westmeath","Wexford","Wicklow"];
+    const config = window.READY72_CONFIG || {};
+    const apiUrl = String(config.API_URL || "").trim().replace(/\/$/, "");
+    let devicePoint = null;
+    for (const county of counties) { const option = document.createElement("option"); option.value = county; option.textContent = county; $("countySelect").append(option); }
+    function setStatus(id, message, error = false) { $(id).textContent = message; $(id).classList.toggle("error", error); }
+    function addText(parent, tag, text, className = "") { const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; parent.append(node); return node; }
+    function value(value, suffix = "") { return value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? "—" : `${Number(value).toLocaleString(undefined,{maximumFractionDigits:2})}${suffix}`; }
+    function formatTime(value) { if (!value) return "time not supplied"; const date = new Date(value); return Number.isNaN(date.valueOf()) ? value : date.toLocaleString(); }
+    function forecastDayKey(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.valueOf())) return null;
+      const parts = new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Dublin",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
+      const part = Object.fromEntries(parts.map(({type,value})=>[type,value]));
+      return `${part.year}-${part.month}-${part.day}`;
+    }
+    function forecastDayLabel(key) {
+      return new Intl.DateTimeFormat("en-IE",{timeZone:"Europe/Dublin",weekday:"short",day:"numeric",month:"short"}).format(new Date(`${key}T12:00:00Z`));
+    }
+    function readableCondition(value) {
+      const labels={PartlyCloud:"Partly cloudy",Cloud:"Cloudy",Drizzle:"Drizzle",DrizzleSun:"Drizzle with brighter spells",LightRain:"Light rain",LightRainSun:"Light rain with brighter spells",Rain:"Rain",HeavyRain:"Heavy rain",Snow:"Snow",Sleet:"Sleet",Fog:"Fog",Thunder:"Thunderstorms"};
+      return labels[value]||String(value||"").replace(/([a-z])([A-Z])/g,"$1 $2");
+    }
+    function summarizeForecastByDay(periods) {
+      const days=new Map();
+      for(const period of periods||[]){
+        const key=forecastDayKey(period.valid_at||period.from); if(!key) continue;
+        if(!days.has(key)) days.set(key,{key,conditions:new Map(),temperatures:[],gusts:[],precipitation:[]});
+        const day=days.get(key); const condition=String(period.conditions||"").trim();
+        if(condition) day.conditions.set(condition,(day.conditions.get(condition)||0)+1);
+        for(const [field,target] of [["temperature_c",day.temperatures],["wind_gust_kmh",day.gusts],["precipitation_mm",day.precipitation]]) if(period[field]!==null&&period[field]!==undefined&&period[field]!==""&&Number.isFinite(Number(period[field]))) target.push(Number(period[field]));
+      }
+      return [...days.values()].map(day=>({
+        date:forecastDayLabel(day.key),
+        conditions:[...day.conditions.entries()].sort((a,b)=>b[1]-a[1]).slice(0,2).map(([name])=>readableCondition(name)).join("; ")||"—",
+        temperature:day.temperatures.length?`${value(Math.max(...day.temperatures))} / ${value(Math.min(...day.temperatures))}`:"—",
+        gust:day.gusts.length?value(Math.max(...day.gusts)):"—",
+        precipitation:day.precipitation.length?value(Math.max(...day.precipitation)):"—"
+      }));
+    }
+    function setTab(which) {
+      const customer = which === "customer";
+      $("customerPanel").hidden = !customer; $("operationsPanel").hidden = customer;
+      $("customerTab").setAttribute("aria-selected", String(customer)); $("operationsTab").setAttribute("aria-selected", String(!customer));
+      $("customerTab").classList.toggle("secondary", !customer); $("operationsTab").classList.toggle("secondary", customer);
+    }
+    $("customerTab").addEventListener("click", () => setTab("customer"));
+    $("operationsTab").addEventListener("click", () => setTab("operations"));
+    $("useLocation").addEventListener("click", () => {
+      if (!navigator.geolocation) { setStatus("customerStatus", "This browser does not support location sharing.", true); return; }
+      setStatus("customerStatus", "Requesting one-time location permission…");
+      navigator.geolocation.getCurrentPosition((position) => {
+        devicePoint = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+        $("locationStatus").textContent = "Using your device location for this request only.";
+        $("clearLocation").hidden = false; setStatus("customerStatus", "Location permission granted. Choose your county and check the area.");
+      }, (error) => setStatus("customerStatus", `Location was not shared: ${error.message}. You can still use the county reference point.`, true), { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+    });
+    $("clearLocation").addEventListener("click", () => { devicePoint = null; $("locationStatus").textContent = "Location is not shared."; $("clearLocation").hidden = true; });
+    function renderCustomer(data) {
+      $("customerResults").hidden = false;
+      $("customerWarningSummary").textContent = data.warning_summary;
+      const warnings = $("warningsList"); warnings.replaceChildren();
+      if (!data.warnings.length) addText(warnings, "li", "No supported current warning is mapped to this county at the check time.");
+      for (const warning of data.warnings) addText(warnings, "li", `${warning.headline || `${warning.type} ${warning.level}`} · issued ${formatTime(warning.issued)} · valid from ${formatTime(warning.onset)} · expires ${formatTime(warning.expiry)}${warning.description ? ` — ${warning.description}` : ""}`);
+      const forecast = data.forecast || {};
+      const lastPeriod = forecast.periods?.at(-1);
+      $("forecastMeta").textContent = forecast.periods?.length
+        ? `Met Éireann · checked ${formatTime(forecast.checkedAt)} · updated ${formatTime(forecast.updatedAt)} · outlook through ${formatTime(lastPeriod?.to)} · ${forecast.location_basis}.`
+        : "No usable forecast periods were returned.";
+      $("forecastError").hidden = !data.forecast_error;
+      $("forecastError").textContent = data.forecast_error ? `Forecast unavailable: ${data.forecast_error}. Warning and historical context are shown separately.` : "";
+      const forecastRows = $("forecastRows"); forecastRows.replaceChildren();
+      for (const day of summarizeForecastByDay(forecast.periods)) {
+        const row = document.createElement("tr");
+        for (const cell of [day.date, day.conditions, day.temperature, day.gust, day.precipitation]) addText(row,"td",cell);
+        forecastRows.append(row);
+      }
+      const h = data.historical;
+      $("historicalCard").textContent = `${h.county}: ${value(h.fault_events_2021_24)} recorded Fault events for 2021–2024; all-year rate ${value(h.rate_per_10000_meter_years)} per 10,000 meter-years (Fault-rate rank ${value(h.rank)} of 26; 2021–2023 sensitivity rank ${value(h.all_year_rank_2021_23_sensitivity)}). In ${h.season}, its equal-weight four-metric priority rank is ${value(h.seasonal_priority_rank)} of 26 (mean component rank ${value(h.seasonal_priority_mean_component_rank)}; 2021–2023 sensitivity rank ${value(h.seasonal_priority_rank_2021_23_sensitivity)}). The seasonal Fault rate is ${value(h.seasonal_fault_rate_per_10000_meter_years)} per 10,000 season-adjusted meter-years (component rank ${value(h.seasonal_rank)}; 2021–2023 sensitivity rank ${value(h.seasonal_rank_2021_23_sensitivity)}). Customer-interruption-instance rank is ${value(h.seasonal_instances_rank)}, recorded events over 72 hours are ${value(h.seasonal_over72_events)} (rank ${value(h.seasonal_over72_rank)}), and customer-hours rank is ${value(h.seasonal_customer_hours_rank)}. Annual top-five Fault-rate appearances: ${value(h.annual_top5_appearances)} of 4 years. ${h.note || ""}`;
+      const evidence = $("warningEvidence"); evidence.replaceChildren();
+      if (!data.warning_evidence.length) addText(evidence,"p", "No current supported warning is mapped to this county, so no warning-specific historical comparison is shown.","muted");
+      for (const item of data.warning_evidence) {
+        const card = document.createElement("div"); card.className = "card";
+        addText(card,"strong",`${item.warning.type} ${item.warning.level} · historical comparison`);
+        const row = item.exact;
+        addText(card,"p",row
+          ? `${value(row.warning_periods_count)} archived warning periods (2021–2024); Fault-start rate ratio ${value(row.rate_ratio_warning_vs_outside)}; median recorded event duration ${value(row.median_fault_duration_hours_during_warning," h")}; 90th percentile ${value(row.p90_fault_duration_hours_during_warning," h")}. ${row.interpretation_note}`
+          : "No matching colour-specific historical estimate is available.","muted");
+        addText(card,"p","This is historical context from national warning periods, not a local forecast or a statement that an outage is occurring.","muted");
+        evidence.append(card);
+      }
+      const advice = $("customerAdvice"); advice.replaceChildren();
+      for (const text of data.preparedness_advice || []) addText(advice,"li",text);
+    }
+    $("checkCustomer").addEventListener("click", async () => {
+      const county = $("countySelect").value;
+      if (!county) { setStatus("customerStatus", "Choose a county first.", true); return; }
+      if (!apiUrl || apiUrl.includes("REPLACE_WITH")) { setStatus("customerStatus", "The server endpoint is not configured yet. Add the deployed Worker URL to config.js.", true); return; }
+      $("checkCustomer").disabled = true; $("customerResults").hidden = true; setStatus("customerStatus", `Checking live warnings, forecast and ${county} history…`);
+      try {
+        const response = await fetch(`${apiUrl}/customer`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ county, ...(devicePoint || {}) }) });
+        const data = await response.json(); if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+        renderCustomer(data); setStatus("customerStatus", `Checked ${formatTime(data.checked_at_utc)}. Forecast and warning sources are identified below.`);
+      } catch (error) { setStatus("customerStatus", `The check failed safely: ${error.message}. Use Met Éireann and ESB PowerCheck directly.`, true); }
+      finally { $("checkCustomer").disabled = false; }
+    });
+    $("askArea").addEventListener("click", async () => {
+      const county = $("countySelect").value;
+      const question = $("customerQuestion").value.trim();
+      if (!county) { setStatus("customerChatStatus", "Choose a county first.", true); return; }
+      if (!question) { setStatus("customerChatStatus", "Enter a question about local conditions or preparedness.", true); return; }
+      if (!apiUrl || apiUrl.includes("REPLACE_WITH")) { setStatus("customerChatStatus", "The server endpoint is not configured yet. Deploy the READY72 Worker and add its URL to config.js.", true); return; }
+      $("askArea").disabled = true; $("customerAnswer").textContent = "Checking the latest county information…";
+      setStatus("customerChatStatus", `Refreshing ${county} history, warnings and forecast…`);
+      try {
+        // The AI receives the selected county's reference-point forecast; precise device coordinates are not sent with chat questions.
+        const response = await fetch(`${apiUrl}/customer`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ county, question }) });
+        const data = await response.json(); if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+        $("customerAnswer").textContent = data.answer || data.preparedness_advice?.join(" ") || "No answer returned.";
+        $("customerAnswer").classList.remove("muted");
+        setStatus("customerChatStatus", `Refreshed ${formatTime(data.checked_at_utc)}. ${data.ai_status || ""}`, Boolean(data.ai_status && data.ai_status !== "ok"));
+      } catch (error) {
+        $("customerAnswer").textContent = "No current-condition answer is available.";
+        setStatus("customerChatStatus", `The check failed safely: ${error.message}. Use official Met Éireann warnings and ESB PowerCheck directly.`, true);
+      } finally { $("askArea").disabled = false; }
+    });
+    function renderOperations(data) {
+      $("answer").textContent = data.answer || data.deterministic_summary || "No recommendation returned."; $("answer").classList.remove("muted");
+      $("warningSummary").textContent = data.warning_summary || ""; $("rankingSummary").textContent = data.ranking_summary || "";
+      const list = $("results"); list.replaceChildren();
+      for (const row of data.ranked_counties || []) {
+        const tr = document.createElement("tr");
+        const warningLabel = row.current_warning ? row.hazard_summary : "No qualifying warning mapped";
+        const category = document.createElement("span");
+        category.className = `alert-tag ${row.alert_level === 3 ? "alert-high" : row.alert_level === 2 ? "alert-elevated" : row.alert_level === 1 ? "alert-watch" : "alert-bau"}`;
+        category.textContent = `${row.alert_category} (baseline ${row.baseline_alert_category})`;
+        const slot = row.campaign_slot ? `Slot ${row.campaign_slot} of ${data.campaign_capacity}` : row.current_warning ? `Not selected · ${data.campaign_capacity}-slot capacity` : "No live-warning slot";
+        const cells = [row.outreach_queue_rank, row.county, category, slot, row.alert_rationale, row.notes || "No Sheet note supplied.", warningLabel,
+          `${row.priority_rank} of 26 (mean rank ${value(row.priority_mean_component_rank)}); 2021–2023: ${row.priority_rank_2021_23_sensitivity} of 26`,
+          `${value(row.fault_rate_per_10000_season_meter_years)} (component rank ${row.fault_rate_rank_2021_24})`,
+          `${row.all_year_fault_rate_rank_2021_24} of 26; top five ${row.annual_top5_appearances}/4 years`,
+          `${value(row.instances_per_10000_season_meter_years)} per 10,000 (rank ${row.instances_rank_2021_24})`,
+          `${value(row.fault_events_over_72h)} events (rank ${row.over72_rank_2021_24})`,
+          `${value(row.customer_hours_rate_per_10000_season_meter_years)} per 10,000 (rank ${row.customer_hours_rank_2021_24})`,
+          row.outreach_action];
+        for (const cell of cells) { const td = document.createElement("td"); if (cell instanceof Node) td.append(cell); else td.textContent = cell; tr.append(td); }
+        list.append(tr);
+        for (const item of row.warning_evidence || []) if (item.exact) {
+          const evidenceRow = document.createElement("tr");
+          const evidenceCell = document.createElement("td"); evidenceCell.colSpan = 14;
+          evidenceCell.className = "muted";
+          evidenceCell.textContent = `${row.county} · ${item.type} ${item.level} historical context: rate ratio ${item.exact.rate_ratio_warning_vs_outside} across ${item.exact.warning_periods_count} archive periods. ${item.exact.interpretation_note}`;
+          evidenceRow.append(evidenceCell); list.append(evidenceRow);
+        }
+      }
+      const warningList = $("operationsWarnings"); warningList.replaceChildren();
+      for (const warning of (data.warnings || []).filter(w => w.valid)) addText(warningList,"li",`${warning.type} ${warning.level} · ${(warning.counties || []).join(", ") || "area not mapped"} · issued ${formatTime(warning.issued)} · onset ${formatTime(warning.onset)} · expires ${formatTime(warning.expiry)}`);
+      if (!warningList.childElementCount) addText(warningList,"li","No current warning details were returned.");
+    }
+    $("ask").addEventListener("click", async () => {
+      const question = $("question").value.trim();
+      if (!question) { setStatus("operationsStatus","Enter a question about county outreach first.",true); return; }
+      if (!apiUrl || apiUrl.includes("REPLACE_WITH")) { setStatus("operationsStatus","The server endpoint is not configured yet. Add the deployed Worker URL to config.js.",true); return; }
+      $("ask").disabled = true; setStatus("operationsStatus","Reading current warnings and historical evidence…"); $("answer").textContent = "Checking…";
+      try {
+        const response = await fetch(`${apiUrl}/answer`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question, season:$("campaignSeason").value})});
+        const data = await response.json(); if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+        renderOperations(data); setStatus("operationsStatus",`Checked ${formatTime(data.sources?.checked_at_utc)}. ${data.ai_status || ""}`, Boolean(data.ai_status && data.ai_status !== "ok"));
+      } catch (error) { $("answer").textContent="No current-condition recommendation is available."; setStatus("operationsStatus",`The check failed safely: ${error.message}. Use official Met Éireann warnings and ESB outage information directly.`,true); }
+      finally { $("ask").disabled = false; }
+    });
+  </script>
+</body>
+</html>
+

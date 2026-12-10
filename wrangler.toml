@@ -1,0 +1,20 @@
+name = "ready72-outage-decision"
+main = "worker.js"
+compatibility_date = "2026-12-10"
+workers_dev = true
+
+[vars]
+OPENAI_MODEL = "gpt-6-luna"
+ALLOWED_ORIGIN = "https://aimeepink17-lang.github.io"
+SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTPE9PC5cgw7231Ila_8hwcScQvzqOF62ZfGSrG17BrseWHQ2hafxLuOuFqTiOA61p-IJnAd9E76C6r/pub?gid=1252717326&single=true&output=csv"
+SEASONAL_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTPE9PC5cgw7231Ila_8hwcScQvzqOF62ZfGSrG17BrseWHQ2hafxLuOuFqTiOA61p-IJnAd9E76C6r/pub?gid=1833496399&single=true&output=csv"
+WARNING_EVIDENCE_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTPE9PC5cgw7231Ila_8hwcScQvzqOF62ZfGSrG17BrseWHQ2hafxLuOuFqTiOA61p-IJnAd9E76C6r/pub?gid=400196969&single=true&output=csv"
+
+[[durable_objects.bindings]]
+name = "USAGE"
+class_name = "UsageCounter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UsageCounter"]
+
