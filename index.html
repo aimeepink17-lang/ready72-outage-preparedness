@@ -57,10 +57,11 @@
     .county-card h4 { margin:0 0 4px; color:var(--navy); font-size:1.08rem; }
     .county-rank { color:var(--muted); font-size:.86rem; }
     .county-card .alert-tag { font-size:.83rem; }
-    .county-card-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:13px 0; }
-    .county-card-metric { padding:9px 10px; border-radius:8px; background:#f0f5f7; min-width:0; }
-    .county-card-metric strong { display:block; color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.03em; }
-    .county-card-metric span { display:block; margin-top:3px; font-weight:650; overflow-wrap:anywhere; }
+    .county-card-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:13px 0; }
+    .county-card-metric { display:flex; flex-direction:column; justify-content:space-between; min-height:88px; padding:10px 11px; border:1px solid #e0e8ed; border-radius:9px; background:#f5f8fa; min-width:0; }
+    .county-card-metric strong { display:block; color:var(--muted); font-size:.7rem; line-height:1.3; text-transform:uppercase; letter-spacing:.045em; }
+    .county-card-metric span { display:block; margin-top:5px; color:var(--navy); font-size:1.03rem; line-height:1.35; font-weight:750; overflow-wrap:anywhere; }
+    .county-card-metric small { display:block; margin-top:4px; color:var(--muted); font-size:.76rem; line-height:1.4; overflow-wrap:anywhere; }
     .county-card-slot { margin:9px 0; font-size:.9rem; font-weight:650; }
     .county-card-action { margin:0; }
     .metric-details summary { color:#075f78; cursor:pointer; font-weight:650; }
@@ -347,7 +348,7 @@
         const card = document.createElement("article"); card.className = "county-card";
         const header = document.createElement("div"); header.className = "county-card-header";
         const name = document.createElement("div");
-        addText(name,"h4",row.county); addText(name,"div",`Queue priority ${row.outreach_queue_rank} of 26 · historical rank ${row.priority_rank} of 26` ,"county-rank");
+        addText(name,"h4",row.county); addText(name,"div",`Outreach queue #${row.outreach_queue_rank} · seasonal priority #${row.priority_rank} of 26` ,"county-rank");
         const category = document.createElement("span");
         category.className = `alert-tag ${row.alert_level === 3 ? "alert-high" : row.alert_level === 2 ? "alert-elevated" : row.alert_level === 1 ? "alert-watch" : "alert-bau"}`;
         category.textContent = row.alert_category;
@@ -356,16 +357,24 @@
         const tiles = document.createElement("div"); tiles.className = "county-card-metrics";
         const warningLabel = row.current_warning ? row.hazard_summary : "No qualifying warning mapped";
         const forecast = row.forecast_timing || {};
-        const forecastLabel = forecast.available
-          ? `${forecast.timing}${forecast.trigger_at ? ` · ${formatTime(forecast.trigger_at)}` : ""}`
-          : "Forecast unavailable";
+        const gustLabel = forecast.available && forecast.max_gust_kmh !== null && forecast.max_gust_kmh !== undefined
+          ? `${value(forecast.max_gust_kmh)} km/h gust`
+          : "Gust unavailable";
+        const rainLabel = forecast.available && forecast.max_precipitation_mm !== null && forecast.max_precipitation_mm !== undefined
+          ? `${value(forecast.max_precipitation_mm)} mm / period`
+          : "Rain unavailable";
+        const forecastNote = forecast.available
+          ? `${gustLabel} · ${rainLabel} · ${forecast.timing || "No timing signal"}${forecast.trigger_at ? ` from ${formatTime(forecast.trigger_at)}` : ""}`
+          : "10-day county forecast unavailable";
         const tileValues = [
-          ["Seasonal rank",`${row.priority_rank} of 26 · 2021–23: ${row.priority_rank_2021_23_sensitivity}`],
-          ["Seasonal Fault rate",`${value(row.fault_rate_per_10000_season_meter_years)} / 10,000 meter-years · rank ${row.fault_rate_rank_2021_24}`],
-          ["Current warning",warningLabel],
-          ["10-day forecast timing",forecastLabel]
+          ["Seasonal priority",`#${row.priority_rank} / 26`,`Primary 2021–2024 · 2021–2023 sensitivity #${row.priority_rank_2021_23_sensitivity}`],
+          ["Fault rate",`${value(row.fault_rate_per_10000_season_meter_years)} / 10,000`,`Season-adjusted meter-years · component rank #${row.fault_rate_rank_2021_24}`],
+          ["Customer interruptions",`${value(row.instances_per_10000_season_meter_years)} / 10,000`,`Recorded interruption instances · rank #${row.instances_rank_2021_24}`],
+          ["Fault events over 72 hours",`${value(row.fault_events_over_72h)} recorded`,`Rate ${value(row.over72_rate_per_10000_season_meter_years)} / 10,000 meter-years · rank #${row.over72_rank_2021_24}`],
+          ["Customer-hours lost",`${value(row.customer_hours_rate_per_10000_season_meter_years)} / 10,000`,`Season-adjusted meter-years · component rank #${row.customer_hours_rank_2021_24}`],
+          ["Live warning & 10-day forecast",warningLabel,forecastNote]
         ];
-        for (const [label,text] of tileValues) { const tile = document.createElement("div"); tile.className = "county-card-metric"; addText(tile,"strong",label); addText(tile,"span",text); tiles.append(tile); }
+        for (const [label,text,note] of tileValues) { const tile = document.createElement("div"); tile.className = "county-card-metric"; addText(tile,"strong",label); addText(tile,"span",text); addText(tile,"small",note); tiles.append(tile); }
         card.append(tiles);
         addText(card,"p",row.outreach_action,"county-card-action");
         const slot = row.campaign_slot ? `Assigned outreach slot ${row.campaign_slot} of ${data.campaign_capacity}` : row.current_warning ? `Warning eligible · not selected within the ${data.campaign_capacity}-slot scenario capacity` : "No live-warning outreach slot assigned";
