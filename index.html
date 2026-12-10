@@ -41,20 +41,27 @@
     .table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:10px; }
     .table-wrap table { margin:0; }
     .table-wrap tbody tr:nth-child(even) { background:#f9fbfc; }
-    .operations-table { min-width:1280px; table-layout:fixed; }
-    .operations-table th:nth-child(1) { width:54px; }
-    .operations-table th:nth-child(2) { width:100px; }
-    .operations-table th:nth-child(3) { width:160px; }
-    .operations-table th:nth-child(4) { width:155px; }
-    .operations-table th:nth-child(5) { width:170px; }
-    .operations-table th:nth-child(6) { width:145px; }
-    .operations-table th:nth-child(7) { width:130px; }
-    .operations-table th:nth-child(8) { width:255px; }
-    .operations-table th:nth-child(9) { width:120px; }
-    .operations-table td { overflow-wrap:anywhere; }
-    .operations-table td:nth-child(1), .operations-table td:nth-child(2) { white-space:nowrap; }
+    .category-filters { display:flex; flex-wrap:wrap; gap:9px; margin:12px 0 8px; }
+    .category-filter { margin:0; padding:9px 13px; color:var(--ink); background:#f2f6f8; border:1px solid var(--line); text-align:left; }
+    .category-filter[aria-pressed="true"] { color:white; background:var(--navy); border-color:var(--navy); }
+    .category-filter strong { display:block; font-size:.95rem; }
+    .category-filter span { display:block; font-size:.78rem; font-weight:500; opacity:.82; }
+    .county-results-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:18px 0 10px; }
+    .county-results-heading h3 { margin:0; }
+    .county-card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); gap:12px; }
+    .county-card { border:1px solid var(--line); border-radius:12px; padding:15px; background:#fbfdfe; }
+    .county-card-header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+    .county-card h4 { margin:0 0 4px; color:var(--navy); font-size:1.08rem; }
+    .county-rank { color:var(--muted); font-size:.86rem; }
+    .county-card .alert-tag { font-size:.83rem; }
+    .county-card-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:13px 0; }
+    .county-card-metric { padding:9px 10px; border-radius:8px; background:#f0f5f7; min-width:0; }
+    .county-card-metric strong { display:block; color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.03em; }
+    .county-card-metric span { display:block; margin-top:3px; font-weight:650; overflow-wrap:anywhere; }
+    .county-card-slot { margin:9px 0; font-size:.9rem; font-weight:650; }
+    .county-card-action { margin:0; }
     .metric-details summary { color:#075f78; cursor:pointer; font-weight:650; }
-    .metric-details dl { display:grid; grid-template-columns:minmax(150px,1fr) minmax(100px,1fr); gap:5px 12px; min-width:340px; margin:10px 0 2px; font-size:.85rem; }
+    .metric-details dl { display:grid; grid-template-columns:minmax(0,1fr); gap:3px; margin:10px 0 2px; font-size:.85rem; }
     .metric-details dt { color:var(--muted); }
     .metric-details dd { margin:0; font-weight:600; }
     .section-note { padding:12px 14px; border:1px solid #d5e0e8; border-radius:10px; background:#f7fafb; }
@@ -74,6 +81,7 @@
     .alert-watch { background:#fff3d4; color:#795400; }
     .alert-elevated { background:#ffe3c2; color:#813f00; }
     .alert-high { background:#ffe0de; color:#8d211b; }
+    .empty-category { padding:15px; border:1px dashed var(--line); border-radius:10px; background:#fbfdfe; }
     .sources a { color:#075f78; overflow-wrap:anywhere; }
     .sources li { margin-bottom:8px; }
     footer { width:min(1060px,100% - 32px); margin:-32px auto 32px; color:var(--muted); font-size:.88rem; }
@@ -144,8 +152,9 @@
       <div id="operationsStatus" class="notice" role="status" aria-live="polite">Each review refreshes the county evidence and current warning feed.</div>
       <h3>Campaign snapshot</h3>
       <div id="campaignSnapshot" class="campaign-snapshot" aria-live="polite"><div class="snapshot-card"><strong>Status</strong><span>Run a review to load current evidence</span></div></div>
-      <h3>County ranking and outreach</h3>
-      <div class="table-wrap"><table class="operations-table"><thead><tr><th>Queue</th><th>County</th><th>Current category<br><span class="muted">Baseline</span></th><th>Extra outreach</th><th>Current warning</th><th>Season rank<br><span class="muted">2021–2023 check</span></th><th>Fault rate<br><span class="muted">per 10,000 meter-years</span></th><th>Outreach guidance</th><th>More metrics</th></tr></thead><tbody id="results"></tbody></table></div>
+      <div class="county-results-heading"><h3>Explore counties by alert category</h3><span id="countyResultCount" class="muted"></span></div>
+      <div id="categoryFilters" class="category-filters" role="group" aria-label="Filter counties by alert category"></div>
+      <div id="results" class="county-card-grid" aria-live="polite"></div>
       <details class="disclosure"><summary>How to read the ranking and warning overlay</summary><p class="muted">Seasonal historical rank sets the baseline: ranks 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. A current warning may reinforce or raise a county’s category; the highest applicable tier applies. The prototype shows up to three additional-outreach slots as a scenario assumption. Warning ratios are not added or multiplied. The four-metric equal-weight historical rank is a working assumption, not a validated risk score; rates are station-attributed historical burden, not household outage probabilities. The 10-day forecast informs customer advice but does not change campaign rankings.</p></details>
       <details class="disclosure"><summary>AI explanation for the Campaign Manager</summary><p id="answer" class="answer-copy">No explanation yet. Run a review to see the AI’s summary of the computed decision.</p></details>
       <details class="disclosure"><summary>Live warning details</summary><ul id="operationsWarnings" class="muted"></ul><p id="warningSummary" class="muted"></p></details>
@@ -170,6 +179,7 @@
     const config = window.READY72_CONFIG || {};
     const apiUrl = String(config.API_URL || "").trim().replace(/\/$/, "");
     let devicePoint = null;
+    let selectedCountyCategory = "Elevated";
     for (const county of counties) { const option = document.createElement("option"); option.value = county; option.textContent = county; $("countySelect").append(option); }
     function setStatus(id, message, error = false) { $(id).textContent = message; $(id).classList.toggle("error", error); }
     function addText(parent, tag, text, className = "") { const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; parent.append(node); return node; }
@@ -292,46 +302,52 @@
         setStatus("customerChatStatus", `The check failed safely: ${error.message}. Use official Met Éireann warnings and ESB PowerCheck directly.`, true);
       } finally { $("askArea").disabled = false; }
     });
-    function renderOperations(data) {
-      const answer = String(data.answer || data.deterministic_summary || "No recommendation returned.")
-        .replace(/\s-\s+\*\*/g, "\n• ").replace(/\*\*/g, "").replace(/^\s*-\s/gm, "• ");
-      $("answer").textContent = answer;
-      $("warningSummary").textContent = String(data.warning_summary || "").replace(/\s*Feed cache instruction:.*$/i, "");
-      const ranked = data.ranked_counties || [];
-      const baselineCounts = Object.fromEntries(["Elevated","Watch","Business as usual"].map((label) => [label, ranked.filter((row) => row.baseline_alert_category === label).length]));
-      const eligibleCount = ranked.filter((row) => row.current_warning).length;
-      const selectedCount = ranked.filter((row) => row.campaign_slot).length;
-      const seasonLabel = String(data.season || $("campaignSeason").value).replace(/^./, (c) => c.toUpperCase());
-      const snapshot = $("campaignSnapshot"); snapshot.replaceChildren();
-      const cards = [
-        ["Season reviewed", seasonLabel],
-        ["Baseline categories", `${baselineCounts.Elevated} Elevated · ${baselineCounts.Watch} Watch · ${baselineCounts["Business as usual"]} Business as usual`],
-        ["Counties with qualifying warnings", String(eligibleCount)],
-        ["Extra outreach slots assigned", `${selectedCount} of ${value(data.campaign_capacity)}`]
-      ];
-      for (const [label, text] of cards) { const card = document.createElement("div"); card.className = "snapshot-card"; addText(card,"strong",label); addText(card,"span",text); snapshot.append(card); }
-      addText(snapshot,"p",`Evidence refreshed ${formatTime(data.sources?.checked_at_utc)}. Warning-based counts reflect only qualifying warnings that could be mapped to a county.`,"muted");
+    function renderCountyCards(ranked, data) {
+      const categories = ["High alert","Elevated","Watch","Business as usual"];
+      const filters = $("categoryFilters"); filters.replaceChildren();
+      const counts = Object.fromEntries(categories.map((category) => [category, ranked.filter((row) => row.alert_category === category).length]));
+      const options = [...categories, "All counties"];
+      for (const category of options) {
+        const button = document.createElement("button"); button.type = "button"; button.className = "category-filter";
+        button.setAttribute("aria-pressed", String(selectedCountyCategory === category));
+        const count = category === "All counties" ? ranked.length : counts[category];
+        addText(button,"strong",`${category} · ${count}`);
+        addText(button,"span",category === "All counties" ? "Show the complete 26-county ranking" : "Show counties in this current category");
+        button.addEventListener("click", () => { selectedCountyCategory = category; renderCountyCards(ranked,data); });
+        filters.append(button);
+      }
+      const visible = selectedCountyCategory === "All counties" ? ranked : ranked.filter((row) => row.alert_category === selectedCountyCategory);
+      $("countyResultCount").textContent = `Showing ${visible.length} of ${ranked.length} counties`;
       const list = $("results"); list.replaceChildren();
-      for (const row of data.ranked_counties || []) {
-        const tr = document.createElement("tr");
-        const warningLabel = row.current_warning ? row.hazard_summary : "No qualifying warning mapped";
+      if (!visible.length) {
+        const empty = document.createElement("p"); empty.className = "empty-category muted";
+        empty.textContent = `No counties are currently in the ${selectedCountyCategory} category. Choose another category to review its counties.`;
+        list.append(empty); return;
+      }
+      for (const row of visible) {
+        const card = document.createElement("article"); card.className = "county-card";
+        const header = document.createElement("div"); header.className = "county-card-header";
+        const name = document.createElement("div");
+        addText(name,"h4",row.county); addText(name,"div",`Queue priority ${row.outreach_queue_rank} of 26 · historical rank ${row.priority_rank} of 26` ,"county-rank");
         const category = document.createElement("span");
         category.className = `alert-tag ${row.alert_level === 3 ? "alert-high" : row.alert_level === 2 ? "alert-elevated" : row.alert_level === 1 ? "alert-watch" : "alert-bau"}`;
         category.textContent = row.alert_category;
-        const slot = row.campaign_slot ? `Slot ${row.campaign_slot} of ${data.campaign_capacity}` : row.current_warning ? `Not selected · ${data.campaign_capacity}-slot capacity` : "No live-warning slot";
-        const cells = [row.outreach_queue_rank, row.county];
-        for (const cell of cells) { const td = document.createElement("td"); td.textContent = cell; tr.append(td); }
-        const categoryCell = document.createElement("td"); categoryCell.append(category);
-        const baseline = document.createElement("div"); baseline.className = "muted"; baseline.textContent = `Baseline: ${row.baseline_alert_category}`; categoryCell.append(baseline); tr.append(categoryCell);
-        const slotCell = document.createElement("td"); slotCell.textContent = slot; tr.append(slotCell);
-        const warningCell = document.createElement("td"); warningCell.textContent = warningLabel; tr.append(warningCell);
-        const rankCell = document.createElement("td"); rankCell.textContent = `${row.priority_rank} of 26`;
-        const sensitivity = document.createElement("div"); sensitivity.className = "muted"; sensitivity.textContent = `2021–23: ${row.priority_rank_2021_23_sensitivity} of 26`; rankCell.append(sensitivity); tr.append(rankCell);
-        const rateCell = document.createElement("td"); rateCell.textContent = `${value(row.fault_rate_per_10000_season_meter_years)} · rank ${row.fault_rate_rank_2021_24}`; tr.append(rateCell);
-        const actionCell = document.createElement("td"); actionCell.textContent = row.outreach_action; tr.append(actionCell);
-        const detailsCell = document.createElement("td");
+        header.append(name,category); card.append(header);
+        addText(card,"div",`Baseline category: ${row.baseline_alert_category}`,"muted");
+        const tiles = document.createElement("div"); tiles.className = "county-card-metrics";
+        const warningLabel = row.current_warning ? row.hazard_summary : "No qualifying warning mapped";
+        const tileValues = [
+          ["Seasonal rank",`${row.priority_rank} of 26 · 2021–23: ${row.priority_rank_2021_23_sensitivity}`],
+          ["Seasonal Fault rate",`${value(row.fault_rate_per_10000_season_meter_years)} / 10,000 meter-years · rank ${row.fault_rate_rank_2021_24}`],
+          ["Current warning",warningLabel],
+          ["Outreach action",row.outreach_action]
+        ];
+        for (const [label,text] of tileValues) { const tile = document.createElement("div"); tile.className = "county-card-metric"; addText(tile,"strong",label); addText(tile,"span",text); tiles.append(tile); }
+        card.append(tiles);
+        const slot = row.campaign_slot ? `Assigned outreach slot ${row.campaign_slot} of ${data.campaign_capacity}` : row.current_warning ? `Warning eligible · not selected within the ${data.campaign_capacity}-slot scenario capacity` : "No live-warning outreach slot assigned";
+        addText(card,"p",slot,"county-card-slot");
         const details = document.createElement("details"); details.className = "metric-details";
-        const summary = document.createElement("summary"); summary.textContent = "View metrics"; details.append(summary);
+        addText(details,"summary","More evidence and caveats");
         const metrics = [
           ["Category rationale", row.alert_rationale],
           ["Sheet note / caveat", row.notes || "No Sheet note supplied."],
@@ -342,10 +358,35 @@
         ];
         for (const item of row.warning_evidence || []) if (item.exact) metrics.push([`${item.type} ${item.level} archive comparison`, `Rate ratio ${item.exact.rate_ratio_warning_vs_outside}; ${item.exact.warning_periods_count} warning periods. ${item.exact.interpretation_note}`]);
         const dl = document.createElement("dl");
-        for (const [label, text] of metrics) { const dt = document.createElement("dt"); dt.textContent = label; const dd = document.createElement("dd"); dd.textContent = text; dl.append(dt,dd); }
-        details.append(dl); detailsCell.append(details); tr.append(detailsCell);
-        list.append(tr);
+        for (const [label,text] of metrics) { addText(dl,"dt",label); addText(dl,"dd",text); }
+        details.append(dl); card.append(details); list.append(card);
       }
+    }
+    function renderOperations(data) {
+      const answer = String(data.answer || data.deterministic_summary || "No recommendation returned.")
+        .replace(/\s-\s+\*\*/g, "\n• ").replace(/\*\*/g, "").replace(/^\s*-\s/gm, "• ");
+      $("answer").textContent = answer;
+      $("warningSummary").textContent = String(data.warning_summary || "").replace(/\s*Feed cache instruction:.*$/i, "");
+      const ranked = data.ranked_counties || [];
+      const baselineCounts = Object.fromEntries(["Elevated","Watch","Business as usual"].map((label) => [label, ranked.filter((row) => row.baseline_alert_category === label).length]));
+      const eligibleCount = ranked.filter((row) => row.current_warning).length;
+      const selectedCount = ranked.filter((row) => row.campaign_slot).length;
+      const warnings = (data.warnings || []).filter((warning) => warning.valid && warning.qualifying);
+      const upgradedCount = ranked.filter((row) => row.alert_category !== row.baseline_alert_category).length;
+      const seasonLabel = String(data.season || $("campaignSeason").value).replace(/^./, (c) => c.toUpperCase());
+      const snapshot = $("campaignSnapshot"); snapshot.replaceChildren();
+      const cards = [
+        ["Season reviewed", seasonLabel],
+        ["Baseline categories", `${baselineCounts.Elevated} Elevated · ${baselineCounts.Watch} Watch · ${baselineCounts["Business as usual"]} Business as usual`],
+        ["Active qualifying warnings", String(warnings.length)],
+        ["Counties impacted", String(eligibleCount)],
+        ["Counties raised by warning", String(upgradedCount)],
+        ["Extra outreach slots assigned", `${selectedCount} of ${value(data.campaign_capacity)}`]
+      ];
+      for (const [label, text] of cards) { const card = document.createElement("div"); card.className = "snapshot-card"; addText(card,"strong",label); addText(card,"span",text); snapshot.append(card); }
+      addText(snapshot,"p",`Evidence refreshed ${formatTime(data.sources?.checked_at_utc)}. Warning-based counts reflect only qualifying warnings that could be mapped to a county.`,"muted");
+      if (!ranked.some((row) => row.alert_category === selectedCountyCategory)) selectedCountyCategory = "Elevated";
+      renderCountyCards(ranked,data);
       const warningList = $("operationsWarnings"); warningList.replaceChildren();
       for (const warning of (data.warnings || []).filter(w => w.valid)) addText(warningList,"li",`${warning.type} ${warning.level} · ${(warning.counties || []).join(", ") || "area not mapped"} · issued ${formatTime(warning.issued)} · onset ${formatTime(warning.onset)} · expires ${formatTime(warning.expiry)}`);
       if (!warningList.childElementCount) addText(warningList,"li","No current warning details were returned.");
