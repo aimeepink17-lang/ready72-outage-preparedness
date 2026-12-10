@@ -519,7 +519,12 @@ function deterministicDecision(rows, seasonalRows, warnings, checkedAt, question
     const rank = sheetNumber(row.historical_rate_rank);
     const metrics = seasonalMetrics(seasonalRows, county, season);
     if (!Number.isFinite(rate) || !Number.isInteger(rank) || !Number.isInteger(sheetNumber(row.historical_rate_rank_2021_23_sensitivity))) throw new Error(`Invalid historical rate/rank for ${county}`);
-    byCounty.set(county, { ...row, ...metrics, county, rate, rank });
+    const allYearMetrics = {
+      all_year_fault_events_2021_24: sheetNumber(row.fault_events_2021_24),
+      all_year_customer_interruption_instances: sheetNumber(row.customer_interruption_instances),
+      all_year_fault_events_over_72h: sheetNumber(row.fault_events_over_72h)
+    };
+    byCounty.set(county, { ...row, ...metrics, ...allYearMetrics, county, rate, rank });
   }
   if (byCounty.size !== 26) throw new Error(`Expected 26 county rows; found ${byCounty.size}`);
   const seasonRanks = [...byCounty.values()].map((row) => row.priority_rank_2021_24);
@@ -560,7 +565,12 @@ function deterministicDecision(rows, seasonalRows, warnings, checkedAt, question
       priority_mean_component_rank: row.priority_mean_rank_2021_24,
       priority_rank_2021_23_sensitivity: row.priority_rank_2021_23_sensitivity,
       priority_mean_component_rank_2021_23_sensitivity: row.priority_mean_rank_2021_23_sensitivity,
-      fault_events_2021_24: sheetNumber(row.fault_events_2021_24),
+      all_year_fault_events_2021_24: row.all_year_fault_events_2021_24,
+      seasonal_fault_events_2021_24: sheetNumber(row.fault_events_2021_24),
+      all_year_customer_interruption_instances: row.all_year_customer_interruption_instances,
+      seasonal_customer_interruption_instances: sheetNumber(row.customer_interruption_instances),
+      all_year_fault_events_over_72h: row.all_year_fault_events_over_72h,
+      seasonal_fault_events_over_72h: sheetNumber(row.fault_events_over_72h),
       fault_rate_per_10000_season_meter_years: row.fault_rate_per_10000_season_meter_years,
       fault_rate_rank_2021_24: row.fault_rate_rank_2021_24,
       fault_rate_rank_2021_23_sensitivity: row.fault_rate_rank_2021_23_sensitivity,
@@ -608,7 +618,7 @@ function deterministicDecision(rows, seasonalRows, warnings, checkedAt, question
     : (unmapped.length ? "A relevant current warning was found, but its county area could not be matched. The full historical ranking is still shown; check Met Eireann directly for its coverage." : "No qualifying outage-relevant warning is currently issued and unexpired. Show routine 72-hour preparedness advice; the full historical ranking remains available for planning.");
   const warningSummary = `${summary} Checked ${checkedAt}. Feed cache instruction: ${cacheControl}.`;
   const rankingSummary = `${season[0].toUpperCase()}${season.slice(1)} view: historical priority remains the equal-weight mean of four 2021–2024 seasonal metric ranks, with 2021–2023 sensitivity and every component shown. Baseline alert bands use seasonal rank: 1–7 Elevated, 8–19 Watch, and 20–26 Business as usual. Current hazard and warning colour can reinforce or raise each county's category; the highest applicable tier wins, without adding warning ratios. The live outreach queue orders by alert category, warning status, forecast review window, then historical rank. ${campaignCapacity.effective} campaign slot(s) are available${campaignCapacity.overridden ? " (resource override rehearsal active)" : " (prototype assumption)"}; counties with qualifying official warnings are considered first; remaining slots may go to counties with forecast weather-review flags. Historical rank is not a probability.`;
-  const inScope = !/\b(my (house|home|address)|which household|probability that i|will i lose power|exact customer|specific home)\b/i.test(question);
+  const inScope = !/\b(my (house|home|address)|which household|probability that i|will i lose power|exact customer|specific home|exact homes?|which .*feeder|feeder.*fail|specific feeder)\b/i.test(question);
   let deterministicSummary;
   if (!inScope) deterministicSummary = "This county-level dataset cannot estimate an individual household's outage probability or identify a specific home. Use official ESB outage information for reported outages.";
   else deterministicSummary = `${rankingSummary} ${eligible.length ? `${eligible.length} county or counties currently have a mapped qualifying warning; ${selected.length} are recommended for additional outreach in this review snapshot` : "No qualifying county warning is currently mapped; no additional candidate is recommended from the live-warning queue and routine 72-hour preparedness advice continues"}${unmapped.length ? "; at least one relevant warning could not be mapped to a county, so check the warning area directly" : ""}. These are recommendations for the Campaign Manager to review, not actions already sent or logged. Warnings change category, eligibility, timing and message intensity; they do not prove an outage will occur. County rates describe station-attributed historical burden, not household outage probability.`;
@@ -795,7 +805,7 @@ async function aiExplanation(decision, env) {
     return { text: decision.deterministic_summary, status: "AI explanation unavailable: usage limit could not be checked; deterministic result shown." };
   }
   const model = env.OPENAI_MODEL || "gpt-6-luna";
-  const system = `You explain a READY72 preparedness outreach decision. Never calculate, alter, or reorder rates, alert categories, or campaign slots; the deterministic policy has already assigned all 26 counties. Use only its facts. Respect and mention relevant row-level Sheet notes and constraints when explaining a county. Summarize the selected season, baseline category, live warning category, lower-priority 10-day forecast weather-review flags, and which counties fill the stated capacity. Official warning counties take precedence over forecast-review candidates. Forecast thresholds are transparent scenario assumptions: gust at least 75 km/h, complete rolling 6-hour rainfall at least 15 mm, or complete rolling 24-hour rainfall at least 25 mm. A forecast review can affect timing and queue/slot selection after warning and category priorities, but never changes historical rank or alert category; it is not an official warning or validated outage-risk threshold. Explain that warning severity and hazard may reinforce or raise a category, but warning ratios are not multiplied or added. State that historical rates are station-attributed descriptive burden, not household probability. Weather warnings are not outages and overlap is not causation. If asked for individual household risk, exact affected customers, outage cause, grid investment, flooding, or other unsupported content, say the data cannot answer. Keep the answer concise. Mention warning and forecast retrieval time and named sources when relevant.`;
+  const system = `You explain a READY72 preparedness outreach decision. Never calculate, alter, or reorder rates, alert categories, or campaign slots. Use the separate all_year_county_metrics for whole-period/all-year county counts, rates and all-year rank comparisons; use seasonal fields only for the selected-season campaign order. Do not treat a selected-season count as an all-year count. For questions about whether a county lead is a 2024-only effect, compare the supplied all-year 2021–2024 and 2021–2023 sensitivity ranks and annual top-five appearances, not just the selected-season ranks; the deterministic policy has already assigned all 26 counties. Use only its facts. Respect and mention relevant row-level Sheet notes and constraints when explaining a county. Summarize the selected season, baseline category, live warning category, lower-priority 10-day forecast weather-review flags, and which counties fill the stated capacity. Official warning counties take precedence over forecast-review candidates. Forecast thresholds are transparent scenario assumptions: gust at least 75 km/h, complete rolling 6-hour rainfall at least 15 mm, or complete rolling 24-hour rainfall at least 25 mm. A forecast review can affect timing and queue/slot selection after warning and category priorities, but never changes historical rank or alert category; it is not an official warning or validated outage-risk threshold. Explain that warning severity and hazard may reinforce or raise a category, but warning ratios are not multiplied or added. State that historical rates are station-attributed descriptive burden, not household probability. Weather warnings are not outages and overlap is not causation. If asked for individual household risk, exact affected customers, outage cause, grid investment, flooding, or other unsupported content, say the data cannot answer. Keep the answer concise. Mention warning and forecast retrieval time and named sources when relevant.`;
   const payload = {
     model,
     input: [
@@ -804,6 +814,14 @@ async function aiExplanation(decision, env) {
         question: decision.question,
         season: decision.season,
         all_26_ranked_counties: decision.ranked_counties,
+        all_year_county_metrics: decision.ranked_counties.map((row) => ({
+          county: row.county,
+          fault_events_2021_24: row.all_year_fault_events_2021_24,
+          fault_rate_per_10000_meter_years: row.all_year_fault_rate_per_10000_meter_years,
+          fault_rate_rank_2021_24: row.all_year_fault_rate_rank_2021_24,
+          fault_rate_rank_2021_23_sensitivity: row.all_year_fault_rate_rank_2021_23_sensitivity,
+          annual_top5_appearances: row.annual_top5_appearances
+        })),
         currently_warned_counties: decision.eligible_counties,
         campaign_capacity: decision.campaign_capacity,
         campaign_selected_counties: decision.campaign_selected_counties,
