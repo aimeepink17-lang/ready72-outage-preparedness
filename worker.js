@@ -503,7 +503,15 @@ function xmlTagAttributes(source, tagName) {
   return match ? xmlAttributes(match[1]) : {};
 }
 
-export function parseForecastXml(xml, receivedAt) {
+export function isForecastNumber(value) { return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)); }
+
+function parsedForecastNumber(value) {
+  if (value === null || value === undefined || String(value).trim() === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function parseForecastXml(xml, receivedAt) {
   const grouped = new Map();
   const timePattern = /<(?:[\w.-]+:)?time\b([^>]*)>([\s\S]*?)<\/(?:[\w.-]+:)?time\s*>/gi;
   for (const match of String(xml || "").matchAll(timePattern)) {
@@ -514,18 +522,18 @@ export function parseForecastXml(xml, receivedAt) {
     const epoch = Date.parse(validAt);
     if (!Number.isFinite(epoch) || epoch < receivedAt - 60 * 60 * 1000 || epoch > receivedAt + FORECAST_HORIZON_HOURS * 60 * 60 * 1000) continue;
     const body = match[2];
-    const temperature = Number(xmlTagAttributes(body, "temperature").value);
-    const wind = Number(xmlTagAttributes(body, "windSpeed").mps);
-    const gust = Number(xmlTagAttributes(body, "windGust").mps);
-    const precipitation = Number(xmlTagAttributes(body, "precipitation").value);
+    const temperature = parsedForecastNumber(xmlTagAttributes(body, "temperature").value);
+    const wind = parsedForecastNumber(xmlTagAttributes(body, "windSpeed").mps);
+    const gust = parsedForecastNumber(xmlTagAttributes(body, "windGust").mps);
+    const precipitation = parsedForecastNumber(xmlTagAttributes(body, "precipitation").value);
     const symbol = xmlTagAttributes(body, "symbol");
     const period = grouped.get(validAt) || { valid_at: validAt, from, to: validAt,
       temperature_c: null, wind_kmh: null, wind_gust_kmh: null, precipitation_mm: null, conditions: null };
     if (Date.parse(from) < Date.parse(period.from)) period.from = from;
-    if (Number.isFinite(temperature)) period.temperature_c = temperature;
-    if (Number.isFinite(wind)) period.wind_kmh = Math.round(wind * 3.6 * 10) / 10;
-    if (Number.isFinite(gust)) period.wind_gust_kmh = Math.round(gust * 3.6 * 10) / 10;
-    if (Number.isFinite(precipitation)) period.precipitation_mm = precipitation;
+    if (temperature !== null) period.temperature_c = temperature;
+    if (wind !== null) period.wind_kmh = Math.round(wind * 3.6 * 10) / 10;
+    if (gust !== null) period.wind_gust_kmh = Math.round(gust * 3.6 * 10) / 10;
+    if (precipitation !== null) period.precipitation_mm = precipitation;
     if (symbol.name || symbol.id) period.conditions = symbol.name || symbol.id;
     grouped.set(validAt, period);
   }
@@ -606,14 +614,16 @@ function summarizeCampaignForecast(forecast, now) {
     return Number.isFinite(time) && time >= now - 60 * 60 * 1000 && time <= horizonEnd;
   }).sort((a, b) => Date.parse(a.valid_at || a.from) - Date.parse(b.valid_at || b.from));
   if (!periods.length) return { available: false, timing: "Forecast unavailable", signal_level: 0, signal_reason: forecast?.error || "No usable county forecast periods were returned.", checked_at_utc: forecast?.checkedAt || null, source: forecast?.source || FORECAST_URL };
-  const maxima = (key) => periods.filter((period) => period[key] !== null && period[key] !== undefined && period[key] !== "" && Number.isFinite(Number(period[key]))).reduce((best, period) => !best || Number(period[key]) > Number(best[key]) ? period : best, null);
+  const numericPeriods = periods.filter((period) => ["temperature_c", "wind_kmh", "wind_gust_kmh", "precipitation_mm"].some((key) => isForecastNumber(period[key])));
+  if (!numericPeriods.length) return { available: false, timing: "Forecast unavailable", signal_level: 0, signal_reason: "Forecast periods were returned without numeric weather readings.", checked_at_utc: forecast?.checkedAt || null, source: forecast?.source || FORECAST_URL };
+  const maxima = (key) => periods.filter((period) => isForecastNumber(period[key])).reduce((best, period) => !best || Number(period[key]) > Number(best[key]) ? period : best, null);
   const maxGust = maxima("wind_gust_kmh");
   const maxPrecip = maxima("precipitation_mm");
   const rain6h = maxRainWindow(periods, 6, now, horizonEnd);
   const rain24h = maxRainWindow(periods, 24, now, horizonEnd);
   const triggers = [];
   for (const period of periods) {
-    if (period.wind_gust_kmh !== null && period.wind_gust_kmh !== undefined && Number(period.wind_gust_kmh) >= FORECAST_PLANNING_GUST_KMH) triggers.push({ type: "gust", at: period.from || period.valid_at || period.to, value: Number(period.wind_gust_kmh), reason: `gust ${Number(period.wind_gust_kmh).toLocaleString()} km/h` });
+    if (isForecastNumber(period.wind_gust_kmh) && Number(period.wind_gust_kmh) >= FORECAST_PLANNING_GUST_KMH) triggers.push({ type: "gust", at: period.from || period.valid_at || period.to, value: Number(period.wind_gust_kmh), reason: `gust ${Number(period.wind_gust_kmh).toLocaleString()} km/h` });
   }
   if (rain6h && rain6h.mm >= FORECAST_PLANNING_RAIN_6H_MM) triggers.push({ type: "rain_6h", at: rain6h.from, value: rain6h.mm, reason: `${rain6h.mm.toLocaleString()} mm rain over 6 hours (${rain6h.from} to ${rain6h.to})` });
   if (rain24h && rain24h.mm >= FORECAST_PLANNING_RAIN_24H_MM) triggers.push({ type: "rain_24h", at: rain24h.from, value: rain24h.mm, reason: `${rain24h.mm.toLocaleString()} mm rain over 24 hours (${rain24h.from} to ${rain24h.to})` });
@@ -1066,9 +1076,9 @@ function evidenceHazardKey(value) {
 function forecastPlanningNote(forecast) {
   const periods = Array.isArray(forecast?.periods) ? forecast.periods : [];
   if (!periods.length) return null;
-  const atMax = (key) => periods.filter((period) => Number.isFinite(Number(period[key])))
+  const atMax = (key) => periods.filter((period) => isForecastNumber(period[key]))
     .reduce((best, period) => !best || Number(period[key]) > Number(best[key]) ? period : best, null);
-  const atMin = (key) => periods.filter((period) => Number.isFinite(Number(period[key])))
+  const atMin = (key) => periods.filter((period) => isForecastNumber(period[key]))
     .reduce((best, period) => !best || Number(period[key]) < Number(best[key]) ? period : best, null);
   const gust = atMax("wind_gust_kmh");
   const precipitation = atMax("precipitation_mm");
