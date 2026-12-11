@@ -1187,6 +1187,9 @@ function conflictsWithActiveRehearsal(answer, decision) {
 function deterministicQuestionAnswer(decision) {
   if (!decision.in_scope) return decision.deterministic_summary;
   const question = String(decision.question || "");
+  if (/\b2025\b/i.test(question) && /\b(data|outage|storm|year|trend|count|say|summary)\b/i.test(question)) {
+    return "ESB FOI01048’s national summary reports 24,373 outages on storm-flagged days in 2025 (30.8% of 79,189 recorded outages), versus 16,925 (26.1%) in 2024—about 44% more. These are national summary counts, not distinct storms or proof of cause. FOI01048 has no 2025 event dates, county mapping, duration or customer-hours, so it cannot change the county ranking.";
+  }
   const asksLongFaultCounts = /(?:over\s*72|>\s*72|72\s*(?:hours?|h)\b|long.?duration)/i.test(question)
     && /(?:county|counties|most|top|highest|fault|event)/i.test(question);
   const asksAnnualTrend = /(?:rising|increas|trend|annual|year(?:ly)?)/i.test(question);
@@ -1241,7 +1244,7 @@ async function aiExplanation(decision, env) {
     && /(?:county|counties|most|top|highest|fault|event|annual|rising|trend|year)/i.test(managerQuestion);
   const asksSeasonComparison = /\bwinter\b/i.test(managerQuestion) && /\bsummer\b/i.test(managerQuestion) && /compar|priorit|rank/i.test(managerQuestion);
   if (asksLongEventSummary || asksSeasonComparison) return { text: deterministicQuestionAnswer(decision), status: "policy_answer" };
-  if (/\brehearsal\b|\bwhat[ -]?if\b.*(?:warn|reserve|overflow|package|capacity|override)|(?:warn|reserve|overflow|package|capacity|override).*\bwhat[ -]?if\b|\bsimulat(?:e|d|ion)\b/i.test(managerQuestion) || /(how|what).*(count(?:y|ies)).*(compar|normaliz|normalis|rank)|(?:compar|normaliz|normalis).*(count(?:y|ies))/i.test(managerQuestion)) return { text: deterministicQuestionAnswer(decision), status: "policy_answer" };
+  if (/\brehearsal\b|\bwhat[ -]?if\b.*(?:warn|reserve|overflow|package|capacity|override)|(?:warn|reserve|overflow|package|capacity|override).*\bwhat[ -]?if\b|\bsimulat(?:e|d|ion)\b/i.test(managerQuestion) || /(how|what).*(count(?:y|ies)).*(compar|normaliz|normalis|rank)|(?:compar|normaliz|normalis).*(count(?:y|ies))/i.test(managerQuestion) || /\b2025\b/i.test(managerQuestion)) return { text: deterministicQuestionAnswer(decision), status: "policy_answer" };
   if (!env.OPENAI_API_KEY) return { text: deterministicQuestionAnswer(decision), status: "AI explanation not configured; deterministic policy result shown." };
   if (!env.USAGE) return { text: deterministicQuestionAnswer(decision), status: "AI explanation unavailable: server usage limit is not configured; deterministic result shown." };
   try {
