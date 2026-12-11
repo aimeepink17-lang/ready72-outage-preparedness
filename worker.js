@@ -1194,6 +1194,15 @@ function deterministicQuestionAnswer(decision) {
     if (asksLongFaultCounts && top) return `Highest all-year county totals of recorded Fault events lasting over 72 hours (2021–2024): ${top}.${trend} These are recorded event counts, not household outage probabilities.`;
     if (asksAnnualTrend && series.length) return `Recorded national Fault events lasting over 72 hours: ${series.map(([year, count]) => `${year}: ${count}`).join(", ")}. This was not a steady year-on-year rise; the net change from 2021 to 2024 was ${series.at(-1)[1] - series[0][1]} more records, driven by a sharp 2024 increase. The summaries do not establish why.`;
   }
+  if (/\\bwinter\\b/i.test(question) && /\\bsummer\\b/i.test(question) && /compar|priorit|rank/i.test(question)) {
+    const topFive = (season) => HISTORICAL_TREND_SUMMARY.seasonal_pooled[season].top_5_composite_counties_2021_24
+      .map((row) => `${row.county} (#${row.rank})`);
+    const winter = topFive("winter");
+    const summer = topFive("summer");
+    const shared = winter.map((entry) => entry.split(" (#")[0]).filter((county) =>
+      summer.some((entry) => entry.startsWith(`${county} (#`)));
+    return `Winter top five: ${winter.join(", ")}. Summer top five: ${summer.join(", ")}. ${shared.join(" and ")} appear in both; seasonal priority changes with the evidence. See the Campaign Manager Guide or Sheet README for the ranking method.`;
+  }
   if (/(?:baseline|quarterly package)/i.test(question) && /(?:county|counties|rank|package|three|3)/i.test(question)) {
     const counties = decision.campaign_baseline_counties || [];
     if (counties.length) {
@@ -1218,6 +1227,10 @@ function deterministicQuestionAnswer(decision) {
 async function aiExplanation(decision, env) {
   if (!decision.in_scope) return { text: deterministicQuestionAnswer(decision), status: "out_of_scope_guardrail" };
   const managerQuestion = String(decision.question || "");
+  const asksLongEventSummary = /(?:over\\s*72|>\\s*72|72\\s*(?:hours?|h)\\b|long.?duration)/i.test(managerQuestion)
+    && /(?:county|counties|most|top|highest|fault|event|annual|rising|trend|year)/i.test(managerQuestion);
+  const asksSeasonComparison = /\\bwinter\\b/i.test(managerQuestion) && /\\bsummer\\b/i.test(managerQuestion) && /compar|priorit|rank/i.test(managerQuestion);
+  if (asksLongEventSummary || asksSeasonComparison) return { text: deterministicQuestionAnswer(decision), status: "policy_answer" };
   if (/\brehearsal\b|\bwhat[ -]?if\b.*(?:warn|reserve|overflow|package|capacity|override)|(?:warn|reserve|overflow|package|capacity|override).*\bwhat[ -]?if\b|\bsimulat(?:e|d|ion)\b/i.test(managerQuestion) || /(how|what).*(count(?:y|ies)).*(compar|normaliz|normalis|rank)|(?:compar|normaliz|normalis).*(count(?:y|ies))/i.test(managerQuestion)) return { text: deterministicQuestionAnswer(decision), status: "policy_answer" };
   if (!env.OPENAI_API_KEY) return { text: deterministicQuestionAnswer(decision), status: "AI explanation not configured; deterministic policy result shown." };
   if (!env.USAGE) return { text: deterministicQuestionAnswer(decision), status: "AI explanation unavailable: server usage limit is not configured; deterministic result shown." };
