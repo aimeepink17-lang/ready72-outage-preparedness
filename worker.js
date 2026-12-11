@@ -272,7 +272,7 @@ const CAP_BASE = "https://cap.met.ie/";
 const FORECAST_URL = "https://openaccess.pf.api.met.ie/metno-wdb2ts/locationforecast";
 const OPENAI_RESPONSES = "https://api.openai.com/v1/responses";
 const MAX_AI_CALLS = 1000;
-const MAX_AI_CALLS_PER_DAY = 25;
+const MAX_AI_CALLS_PER_DAY = 100;
 const MAX_AI_CALLS_PER_MINUTE = 5;
 const FORECAST_HORIZON_HOURS = 240;
 const FORECAST_SOON_HOURS = 72;
@@ -1212,7 +1212,7 @@ async function aiExplanation(decision, env) {
   try {
     const counter = env.USAGE.get(env.USAGE.idFromName("ready72"));
     const reservation = await reserveAiCall(counter);
-    if (reservation.status === 429) return { text: deterministicQuestionAnswer(decision), status: "READY72 AI query limit reached (5 per minute, 25 per UTC day, 1,000 total); deterministic result shown." };
+    if (reservation.status === 429) return { text: deterministicQuestionAnswer(decision), status: "READY72 AI query limit reached (5 per minute, 100 per UTC day, 1,000 total); deterministic result shown." };
     if (!reservation.ok) return { text: deterministicQuestionAnswer(decision), status: "AI explanation unavailable: usage limit could not be checked; deterministic result shown." };
   } catch {
     return { text: deterministicQuestionAnswer(decision), status: "AI explanation unavailable: usage limit could not be checked; deterministic result shown." };
@@ -1302,7 +1302,7 @@ async function customerAiExplanation(customer, question, env) {
   try {
     const counter = env.USAGE.get(env.USAGE.idFromName("ready72"));
     const reservation = await reserveAiCall(counter);
-    if (reservation.status === 429) return { text: fallback, status: "READY72 AI query limit reached (5 per minute, 25 per UTC day, 1,000 total); deterministic area guidance shown." };
+    if (reservation.status === 429) return { text: fallback, status: "READY72 AI query limit reached (5 per minute, 100 per UTC day, 1,000 total); deterministic area guidance shown." };
     if (!reservation.ok) return { text: fallback, status: "AI explanation unavailable: usage limit could not be checked; deterministic area guidance shown." };
   } catch {
     return { text: fallback, status: "AI explanation unavailable: usage limit could not be checked; deterministic area guidance shown." };
