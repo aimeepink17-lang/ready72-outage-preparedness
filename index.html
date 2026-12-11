@@ -383,6 +383,15 @@
       } catch (error) { setStatus("customerStatus", `The check failed safely: ${error.message}. Use Met Éireann and ESB PowerCheck directly.`, true); }
       finally { $("checkCustomer").disabled = false; }
     });
+    function cleanAnswer(text) {
+      return String(text || "")
+        .replace(/\r\n?/g, "\n")
+        .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+        .replace(/\*\*(.+?)\*\*/g, "$1")
+        .replace(/^\s*[-*]\s+/gm, "• ")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
     $("askArea").addEventListener("click", async () => {
       const county = $("countySelect").value;
       const question = $("customerQuestion").value.trim();
@@ -395,7 +404,7 @@
         // The AI receives the selected county's reference-point forecast; precise device coordinates are not sent with chat questions.
         const response = await fetch(`${apiUrl}/customer`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ county, question }) });
         const data = await response.json(); if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
-        $("customerAnswer").textContent = data.answer || data.preparedness_advice?.join(" ") || "No answer returned.";
+        $("customerAnswer").textContent = cleanAnswer(data.answer || data.preparedness_advice?.join(" ") || "No answer returned.");
         $("customerAnswer").classList.remove("muted");
         const aiState = data.ai_status === "ok" ? "AI explanation: available (" + (data.model || "OpenAI model") + ")." : "AI unavailable: computed results below are still valid. " + (data.ai_status || "");
         setStatus("customerChatStatus",staleLine(data.checked_at_utc) + " " + aiState,data.ai_status !== "ok");
@@ -539,8 +548,7 @@
       }
     }
     function renderOperations(data, answerTarget = "answer") {
-      const answer = String(data.answer || data.deterministic_summary || "No recommendation returned.")
-        .replace(/\s-\s+\*\*/g, "\n• ").replace(/\*\*/g, "").replace(/^\s*-\s/gm, "• ");
+      const answer = cleanAnswer(data.answer || data.deterministic_summary || "No recommendation returned.");
       if (answerTarget) $(answerTarget).textContent = answer;
       $("warningSummary").textContent = String(data.warning_summary || "").replace(/\s*Feed cache instruction:.*$/i, "");
       const ranked = data.ranked_counties || [];
