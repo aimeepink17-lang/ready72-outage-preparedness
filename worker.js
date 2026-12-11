@@ -1204,7 +1204,7 @@ function deterministicQuestionAnswer(decision) {
   }
   const questionText = String(decision.question || "");
   const activeRehearsals = (decision.ranked_counties || []).filter((row) => row.rehearsal);
-  if (/\brehearsal\b|\bwhat[ -]?if\b|\bsimulat(?:e|ed|ion)\b/i.test(questionText)) {
+  if (/\brehearsal\b|\bwhat[ -]?if\b.*(?:warn|reserve|overflow|package|capacity|override)|(?:warn|reserve|overflow|package|capacity|override).*\bwhat[ -]?if\b|\bsimulat(?:e|ed|ion)\b/i.test(questionText)) {
     if (!activeRehearsals.length) return "No Sheet rehearsal override is active, so I can’t show a simulated outcome. Set a valid live_override; add resource_override to test package capacity. See the Campaign Manager Guide or Sheet README for accepted values, ordering and cleanup.";
     const officialCount = (decision.warnings || []).filter((warning) => warning.qualifying && !warning.rehearsal).length;
     const selectedCount = (decision.campaign_selected_counties || []).length;
@@ -1220,7 +1220,7 @@ function deterministicQuestionAnswer(decision) {
 async function aiExplanation(decision, env) {
   if (!decision.in_scope) return { text: deterministicQuestionAnswer(decision), status: "out_of_scope_guardrail" };
   const managerQuestion = String(decision.question || "");
-  if (/\brehearsal\b|\bwhat[ -]?if\b|\bsimulat(?:e|d|ion)\b/i.test(managerQuestion) || /(how|what).*(count(?:y|ies)).*(compar|normaliz|normalis|rank)|(?:compar|normaliz|normalis).*(count(?:y|ies))/i.test(managerQuestion)) return { text: deterministicQuestionAnswer(decision), status: "policy_answer" };
+  if (/\brehearsal\b|\bwhat[ -]?if\b.*(?:warn|reserve|overflow|package|capacity|override)|(?:warn|reserve|overflow|package|capacity|override).*\bwhat[ -]?if\b|\bsimulat(?:e|d|ion)\b/i.test(managerQuestion) || /(how|what).*(count(?:y|ies)).*(compar|normaliz|normalis|rank)|(?:compar|normaliz|normalis).*(count(?:y|ies))/i.test(managerQuestion)) return { text: deterministicQuestionAnswer(decision), status: "policy_answer" };
   if (!env.OPENAI_API_KEY) return { text: deterministicQuestionAnswer(decision), status: "AI explanation not configured; deterministic policy result shown." };
   if (!env.USAGE) return { text: deterministicQuestionAnswer(decision), status: "AI explanation unavailable: server usage limit is not configured; deterministic result shown." };
   try {
