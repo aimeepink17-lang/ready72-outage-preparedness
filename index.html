@@ -211,6 +211,7 @@
           <div class="category-filters" aria-label="Example questions">
             <button type="button" class="secondary example-question" data-question="Show the seasonal recommendation for all 26 counties, including the limited packages and overflow rule.">All-county decision</button>
             <button type="button" class="secondary example-question" data-question="Why is Roscommon in its current seasonal category? Show its four metrics and sensitivity.">Explain a county</button>
+            <button type="button" class="secondary example-question" data-question="How are counties made comparable in the seasonal ranking?">How counties compare</button>
             <button type="button" class="secondary example-question" data-question="Rehearsal: explain how to test the reserve order and overflow using the Sheet override cells. Do not simulate warnings or invent county outcomes.">Rehearsal what-if</button>
             <button type="button" class="secondary example-question" data-question="Which counties have the most recorded Fault events over 72 hours, and is the annual count rising from 2021 to 2024?">Big-data: long events and trend</button>
             <button type="button" class="secondary example-question" data-question="Compare winter and summer historical county priorities using the stored seasonal evidence.">Big-data: winter vs summer</button>
@@ -223,7 +224,7 @@
           <h3 id="managerAnswerHeading">Operations response</h3>
           <p class="muted"><strong>AI can make mistakes; a person makes the final decision.</strong></p>
           <p id="managerAnswer" class="manager-answer-copy">Your answer will appear here as soon as you ask Operations.</p>
-          <p id="managerAnswerMeta" class="muted manager-answer-meta">The response uses the selected season and freshly checked county, warning and forecast evidence.</p>
+          <p id="managerAnswerMeta" class="muted manager-answer-meta">For calculation methods and accepted rehearsal values, see the Campaign Manager Guide or the README tab in the shared Sheet.</p>
         </section>
       </div>
       <details class="disclosure"><summary>Sheet status notes and rehearsal setup</summary><p class="muted">Only a standalone <code>CAMPAIGN_STATUS: UNDERWAY</code> line is recognized. Other notes are informational; malformed status-like notes are flagged and ignored. The rehearsal example explains the rule only—set <code>live_override</code> and, if testing capacity, <code>resource_override</code> in the Sheet to run a simulated case.</p></details>
@@ -406,7 +407,7 @@
         const data = await response.json(); if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
         $("customerAnswer").textContent = cleanAnswer(data.answer || data.preparedness_advice?.join(" ") || "No answer returned.");
         $("customerAnswer").classList.remove("muted");
-        const aiState = data.ai_status === "ok" ? "AI explanation: available (" + (data.model || "OpenAI model") + ")." : "AI unavailable: computed results below are still valid. " + (data.ai_status || "");
+        const aiState = data.ai_status === "policy_answer" ? "Policy answer: no AI call used." : data.ai_status === "ok" ? "AI explanation: available (" + (data.model || "OpenAI model") + ")." : "AI unavailable: computed results below are still valid. " + (data.ai_status || "");
         setStatus("customerChatStatus",staleLine(data.checked_at_utc) + " " + aiState,data.ai_status !== "ok");
       } catch (error) {
         $("customerAnswer").textContent = "No current-condition answer is available.";
@@ -649,7 +650,7 @@
         const data = await response.json(); if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
         renderOperations(data,answerTarget);
         if (answerTarget === "managerAnswer") $("managerAnswerMeta").textContent = "Evidence refreshed " + formatTime(data.sources?.checked_at_utc) + ". The response uses this snapshot; the Campaign Manager makes the final decision.";
-        const aiState = data.ai_status === "ok" ? "AI explanation: available (" + (data.model || "OpenAI model") + ")." : "AI unavailable: computed results below are still valid. " + (data.ai_status || "");
+        const aiState = data.ai_status === "policy_answer" ? "Policy answer: no AI call used." : data.ai_status === "ok" ? "AI explanation: available (" + (data.model || "OpenAI model") + ")." : "AI unavailable: computed results below are still valid. " + (data.ai_status || "");
         setStatus(statusId,staleLine(data.sources?.checked_at_utc) + " " + aiState,data.ai_status !== "ok");
       } catch (error) {
         if (answerTarget === "managerAnswer") { $("managerAnswer").textContent = "No current-condition response is available."; $("managerAnswerMeta").textContent = "Check official Met Éireann warnings and ESB outage information directly."; }
