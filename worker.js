@@ -270,6 +270,12 @@ const HISTORICAL_TREND_SUMMARY = {
 
 const CAP_BASE = "https://cap.met.ie/";
 const FORECAST_URL = "https://openaccess.pf.api.met.ie/metno-wdb2ts/locationforecast";
+const FORECAST_CACHE_TTL_MS = 10 * 60 * 1000;
+const FORECAST_MAX_CONCURRENCY = 6;
+const FORECAST_RETRY_DELAY_MS = 500;
+const forecastCache = new Map();
+let forecastActiveRequests = 0;
+const forecastRequestQueue = [];
 const OPENAI_RESPONSES = "https://api.openai.com/v1/responses";
 const MAX_AI_CALLS = 1000;
 const MAX_AI_CALLS_PER_DAY = 100;
@@ -542,28 +548,106 @@ function parseForecastXml(xml, receivedAt) {
   return sorted.slice(0, 500);
 }
 
-export async function loadForecast(point, now, env = {}) {
-  if (env.TEST_FORECAST_PERIODS !== undefined) {
-    return { source: FORECAST_URL, checkedAt: new Date(now).toISOString(), validThrough: env.TEST_FORECAST_VALID_THROUGH || null, periods: env.TEST_FORECAST_PERIODS, location_basis: point.basis };
-  }
-  const url = `${FORECAST_URL}?lat=${encodeURIComponent(point.lat.toFixed(4))};long=${encodeURIComponent(point.lon.toFixed(4))}`;
+export function clearForecastCache() { forecastCache.clear(); }
+
+function forecastCacheKey(point) {
+  if (!String(point.basis || "").startsWith("approximate ")) return null;
+  return `${Number(point.lat).toFixed(4)};${Number(point.lon).toFixed(4)}`;
+}
+
+function formatForecastError(error) {
+  const status = Number.isInteger(error?.status) ? `HTTP ${error.status}` : error?.name === "TimeoutError" ? "timeout" : "request/parse error";
+  const detail = String(error?.message || error || "Unknown forecast error").replace(/\\s+/g, " ").trim().slice(0, 360);
+  return `${status}: ${detail}`;
+}
+
+async function fetchForecastOnce(point, now, url) {
   const response = await fetch(url, { headers: { "Accept": "application/xml,text/xml" }, signal: AbortSignal.timeout(12000), cf: { cacheTtl: 0, cacheEverything: false } });
-  if (!response.ok) throw new Error(`Met Eireann forecast API returned HTTP ${response.status}`);
+  if (!response.ok) {
+    let responseText = "";
+    try { responseText = (await response.text()).replace(/\\s+/g, " ").trim().slice(0, 240); } catch {}
+    const error = new Error(`Met Eireann forecast API returned HTTP ${response.status}${responseText ? `: ${responseText}` : ""}`);
+    error.status = response.status;
+    error.responseText = responseText;
+    throw error;
+  }
   const contentType = (response.headers.get("content-type") || "").toLowerCase();
   if (!/(xml|text)/.test(contentType)) throw new Error("Met Eireann forecast API returned an unexpected content type");
   const xml = await response.text();
-  if (/<(?:[\w.-]+:)?error\b/i.test(xml) || /exception/i.test(xml.slice(0, 1000))) throw new Error("Met Eireann forecast API returned an error document");
-  const created = xml.match(/<(?:[\w.-]+:)?weatherdata\b[^>]*\bcreated=["']([^"']+)["']/i)?.[1] || null;
+  if (/<(?:[\\w.-]+:)?error\\b/i.test(xml) || /exception/i.test(xml.slice(0, 1000))) throw new Error("Met Eireann forecast API returned an error document");
+  const created = xml.match(/<(?:[\\w.-]+:)?weatherdata\\b[^>]*\\bcreated=["']([^"']+)["']/i)?.[1] || null;
+  const periods = parseForecastXml(xml, now);
+  if (!periods.some((period) => [period.temperature_c, period.wind_kmh, period.wind_gust_kmh, period.precipitation_mm].some(isForecastNumber))) {
+    throw new Error("Met Eireann forecast response contained periods but no numeric weather readings");
+  }
   return {
     source: FORECAST_URL,
     checkedAt: new Date(now).toISOString(),
     updatedAt: created,
     validThrough: null,
-    periods: parseForecastXml(xml, now),
-    location_basis: point.basis
+    periods,
+    location_basis: point.basis,
+    cache_hit: false
   };
 }
 
+async function withForecastSlot(operation) {
+  if (forecastActiveRequests >= FORECAST_MAX_CONCURRENCY) await new Promise((resolve) => forecastRequestQueue.push(resolve));
+  else forecastActiveRequests++;
+  try { return await operation(); }
+  finally {
+    const next = forecastRequestQueue.shift();
+    if (next) next();
+    else forecastActiveRequests--;
+  }
+}
+
+export async function loadForecast(point, now, env = {}) {
+  if (env.TEST_FORECAST_PERIODS !== undefined) {
+    return { source: FORECAST_URL, checkedAt: new Date(now).toISOString(), validThrough: env.TEST_FORECAST_VALID_THROUGH || null, periods: env.TEST_FORECAST_PERIODS, location_basis: point.basis };
+  }
+  const url = `${FORECAST_URL}?lat=${encodeURIComponent(point.lat.toFixed(4))};long=${encodeURIComponent(point.lon.toFixed(4))}`;
+  const cacheKey = forecastCacheKey(point);
+  if (cacheKey) {
+    const cached = forecastCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) return { ...cached.forecast, cache_hit: true };
+    if (cached) forecastCache.delete(cacheKey);
+  }
+  let firstFailure;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const forecast = await withForecastSlot(() => fetchForecastOnce(point, now, url));
+      if (cacheKey) {
+        if (forecastCache.size >= 64) forecastCache.delete(forecastCache.keys().next().value);
+        forecastCache.set(cacheKey, { forecast, expiresAt: now + FORECAST_CACHE_TTL_MS });
+      }
+      return forecast;
+    } catch (error) {
+      if (attempt === 0) {
+        firstFailure = error;
+        await new Promise((resolve) => setTimeout(resolve, FORECAST_RETRY_DELAY_MS));
+      } else {
+        const failure = new Error(`First attempt failed (${formatForecastError(firstFailure)}); retry failed (${formatForecastError(error)})`);
+        failure.status = firstFailure?.status ?? error?.status ?? null;
+        failure.responseText = firstFailure?.responseText || error?.responseText || "";
+        throw failure;
+      }
+    }
+  }
+}
+
+function mapWithConcurrency(items, limit, mapper) {
+  const results = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index], index);
+    }
+  });
+  return Promise.all(workers).then(() => results);
+}
 function forecastPoint(body, county) {
   const latitude = Number(body.latitude);
   const longitude = Number(body.longitude);
@@ -988,14 +1072,15 @@ function deterministicDecision(rows, seasonalRows, warnings, checkedAt, question
 }
 
 async function applyCampaignForecasts(decision, now, env = {}) {
-  const withForecasts = await Promise.all(decision.ranked_counties.map(async (row) => {
+  const withForecasts = await mapWithConcurrency(decision.ranked_counties, FORECAST_MAX_CONCURRENCY, async (row) => {
     try {
       const forecast = await loadForecast(forecastPoint({}, row.county), now, env);
-      return { ...row, forecast_timing: summarizeCampaignForecast(forecast, now) };
+      return { ...row, forecast_error: null, forecast_timing: summarizeCampaignForecast(forecast, now) };
     } catch (error) {
-      return { ...row, forecast_timing: summarizeCampaignForecast({ error: error.message, source: FORECAST_URL }, now) };
+      return { ...row, forecast_error: error.message, forecast_timing: summarizeCampaignForecast({ error: error.message, source: FORECAST_URL }, now) };
     }
-  }));
+  });
+  decision.forecast_error = withForecasts.find((row) => row.forecast_error)?.forecast_error || null;
   const ordered = withForecasts.sort((a, b) =>
     (b.alert_level - a.alert_level) ||
     (Number(b.current_warning) - Number(a.current_warning)) ||
@@ -1514,6 +1599,7 @@ export async function handleRequest(request, env = {}) {
       campaign_underway_counties: decision.campaign_underway_counties,
       forecast_eligible_counties: decision.forecast_eligible_counties,
       forecast_summary: decision.forecast_summary,
+      forecast_error: decision.forecast_error || null,
       season: decision.season,
       in_scope: decision.in_scope,
       warnings: publicWarnings,
