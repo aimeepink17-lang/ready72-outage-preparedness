@@ -1302,7 +1302,7 @@ async function customerAiExplanation(customer, question, env) {
   try {
     const counter = env.USAGE.get(env.USAGE.idFromName("ready72"));
     const reservation = await reserveAiCall(counter);
-    if (reservation.status === 429) return { text: fallback, status: "READY72 AI query limit reached (5 per minute, 25 per UTC day, 100 total); deterministic area guidance shown." };
+    if (reservation.status === 429) return { text: fallback, status: "READY72 AI query limit reached (5 per minute, 25 per UTC day, 1,000 total); deterministic area guidance shown." };
     if (!reservation.ok) return { text: fallback, status: "AI explanation unavailable: usage limit could not be checked; deterministic area guidance shown." };
   } catch {
     return { text: fallback, status: "AI explanation unavailable: usage limit could not be checked; deterministic area guidance shown." };
