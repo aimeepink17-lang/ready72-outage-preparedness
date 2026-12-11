@@ -1179,10 +1179,10 @@ function conflictsWithActiveRehearsal(answer, decision) {
 function deterministicQuestionAnswer(decision) {
   if (!decision.in_scope) return decision.deterministic_summary;
   const question = String(decision.question || "");
-  const asksLongFaultCounts = /(?:over\\s*72|>\\s*72|72\\s*(?:hours?|h)\\b|long.?duration)/i.test(question)
+  const asksLongFaultCounts = /(?:over\s*72|>\s*72|72\s*(?:hours?|h)\b|long.?duration)/i.test(question)
     && /(?:county|counties|most|top|highest|fault|event)/i.test(question);
   const asksAnnualTrend = /(?:rising|increas|trend|annual|year(?:ly)?)/i.test(question);
-  if (asksLongFaultCounts || (asksAnnualTrend && /(?:over\\s*72|72\\s*(?:hours?|h)\\b|long.?duration)/i.test(question))) {
+  if (asksLongFaultCounts || (asksAnnualTrend && /(?:over\s*72|72\s*(?:hours?|h)\b|long.?duration)/i.test(question))) {
     const counties = (decision.ranked_counties || [])
       .map((row) => ({ county: row.county, count: Number(row.all_year_fault_events_over_72h ?? row.fault_events_over_72h) }))
       .filter((row) => row.county && Number.isFinite(row.count))
