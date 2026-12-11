@@ -1053,8 +1053,6 @@ async function applyCampaignForecasts(decision, now, env = {}) {
     .map((row) => `${row.baseline_campaign_slot ? `baseline ${row.baseline_campaign_slot}` : `reserve ${row.campaign_surge_slot}`}: ${row.county} (${row.campaign_selection_basis})`).join("; ");
   if (decision.in_scope) {
     decision.deterministic_summary = `${decision.ranking_summary} ${decision.forecast_summary} Recommended packages for Campaign Manager review: ${slotList || "no package slots (capacity is zero)"}. The seasonal baseline stays in place; reserve packages are additional. All counties retain routine preparedness information. This is a recommendation only; nothing is sent. ${triggerPolicy}`;
-  } else {
-    decision.deterministic_summary += ` ${decision.forecast_summary} ${triggerPolicy}`;
   }
   return decision;
 }
