@@ -408,7 +408,7 @@
         $("customerAnswer").textContent = cleanAnswer(data.answer || data.preparedness_advice?.join(" ") || "No answer returned.");
         $("customerAnswer").classList.remove("muted");
         const aiState = data.ai_status === "policy_answer" ? "Policy answer: no AI call used." : data.ai_status === "ok" ? "AI explanation: available (" + (data.model || "OpenAI model") + ")." : "AI unavailable: computed results below are still valid. " + (data.ai_status || "");
-        setStatus("customerChatStatus",staleLine(data.checked_at_utc) + " " + aiState,data.ai_status !== "ok");
+        setStatus("customerChatStatus",staleLine(data.checked_at_utc) + " " + aiState,data.ai_status !== "ok" && data.ai_status !== "policy_answer");
       } catch (error) {
         $("customerAnswer").textContent = "No current-condition answer is available.";
         setStatus("customerChatStatus", `The check failed safely: ${error.message}. Use official Met Éireann warnings and ESB PowerCheck directly.`, true);
@@ -651,7 +651,7 @@
         renderOperations(data,answerTarget);
         if (answerTarget === "managerAnswer") $("managerAnswerMeta").textContent = "Evidence refreshed " + formatTime(data.sources?.checked_at_utc) + ". The response uses this snapshot; the Campaign Manager makes the final decision.";
         const aiState = data.ai_status === "policy_answer" ? "Policy answer: no AI call used." : data.ai_status === "ok" ? "AI explanation: available (" + (data.model || "OpenAI model") + ")." : "AI unavailable: computed results below are still valid. " + (data.ai_status || "");
-        setStatus(statusId,staleLine(data.sources?.checked_at_utc) + " " + aiState,data.ai_status !== "ok");
+        setStatus(statusId,staleLine(data.sources?.checked_at_utc) + " " + aiState,data.ai_status !== "ok" && data.ai_status !== "policy_answer");
       } catch (error) {
         if (answerTarget === "managerAnswer") { $("managerAnswer").textContent = "No current-condition response is available."; $("managerAnswerMeta").textContent = "Check official Met Éireann warnings and ESB outage information directly."; }
         else if (answerTarget) $(answerTarget).textContent = "No current-condition response is available.";
