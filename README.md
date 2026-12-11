@@ -17,7 +17,7 @@ The Worker stores the OpenAI API key as the server-side Cloudflare Secret `OPENA
 
 ## Checks and interpretation
 
-The local suite has 35 checks; all passed on 11 December 2026. The hosted campaign-planning view was checked on 11 December 2026; the customer view was checked on 10 December 2026. No qualifying active warning was available during the latest live review, so the real-time warning overlay was not exercised against an active warning; local tests cover warning scenarios.
+The local suite has 35 checks; all passed on 11 December 2026. Both hosted views were checked on 11 December 2026. The Campaign Manager and Customer Advice routes returned model-generated answers at 14:55–14:56 UTC. No qualifying active warning or forecast-review threshold was available during the latest review, so the real-time warning overlay was not exercised against an active warning; local tests cover warning scenarios.
 
 County rates and rankings describe historical station-attributed burden, not household outage probability. The composite rank gives four metrics equal weight as a transparent prototype assumption. Warning overlap does not establish cause. Forecast weather-review flags use scenario thresholds: gust ≥75 km/h, rainfall ≥15 mm over a complete rolling 6-hour window, or rainfall ≥25 mm over a complete rolling 24-hour window. Rainfall totals are calculated only when returned intervals fully cover the window; incomplete windows are unavailable, not zero. Forecast review is lower priority than official warnings and does not change county rank or category. Forecast values are not issued warnings or outage predictions, and the 72-hour household preparedness target is separate from the forecast horizon. ESB PowerCheck remains the source for reported outages.
 
