@@ -250,6 +250,12 @@
     function setStatus(id, message, error = false) { $(id).textContent = message; $(id).classList.toggle("error", error); }
     function addText(parent, tag, text, className = "") { const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; parent.append(node); return node; }
     function value(value, suffix = "") { return value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? "—" : `${Number(value).toLocaleString(undefined,{maximumFractionDigits:2})}${suffix}`; }
+    function cardValue(value, suffix = "") {
+      if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) return "—";
+      const number = Number(value);
+      if (number !== 0 && Math.abs(number) < 0.5) return `<1${suffix}`;
+      return `${Math.round(number).toLocaleString()}${suffix}`;
+    }
     function formatTime(value) { if (!value) return "time not supplied"; const date = new Date(value); return Number.isNaN(date.valueOf()) ? value : `${date.toLocaleString("en-IE",{timeZone:"Europe/Dublin",dateStyle:"medium",timeStyle:"short"})} Europe/Dublin`; }
     function staleLine(value) { const checked = new Date(value || 0).valueOf(); return !checked ? "Freshness time unavailable." : Date.now() - checked > 24 * 60 * 60 * 1000 ? `STALE: last refreshed ${formatTime(value)} (older than 24 hours). Re-run the review.` : `Last refreshed ${formatTime(value)}. Re-run if this view is more than 24 hours old.`; }
     function forecastDayKey(value) {
@@ -423,12 +429,12 @@
         const forecastNote = forecast.available
           ? `${(forecast.review_reasons || []).map((item) => item.reason).join("; ") || "No review threshold met"} · ${forecast.timing || "No timing signal"}`
           : "10-day county forecast unavailable";
-        const denominator = value(row.seasonal_meter_years_2021_24);
+        const denominator = cardValue(row.seasonal_meter_years_2021_24);
         const tileValues = [
-          ["Fault-event rate",value(row.fault_rate_per_10000_season_meter_years),`${value(row.seasonal_fault_events_2021_24)} Fault events ÷ ${denominator} seasonal meter-years × 10,000 · rank #${row.fault_rate_rank_2021_24}`],
-          ["Reported interruption instances",value(row.instances_per_10000_season_meter_years),`${value(row.seasonal_customer_interruption_instances)} event-level customer-out instances · rank #${row.instances_rank_2021_24}`],
-          ["Fault events over 72 hours",`${value(row.fault_events_over_72h)} events`,`${value(row.over72_rate_per_10000_season_meter_years)} per 10,000 seasonal meter-years · rank #${row.over72_rank_2021_24}`],
-          ["Customer-hours-lost rate",value(row.customer_hours_rate_per_10000_season_meter_years),`${value(row.customer_hours_lost)} reported field total ÷ ${denominator} seasonal meter-years × 10,000 · rank #${row.customer_hours_rank_2021_24}`]
+          ["Fault-event rate",cardValue(row.fault_rate_per_10000_season_meter_years),`${cardValue(row.seasonal_fault_events_2021_24)} Fault events ÷ ${denominator} seasonal meter-years × 10,000 · rank #${row.fault_rate_rank_2021_24}`],
+          ["Reported interruption instances",cardValue(row.instances_per_10000_season_meter_years),`${cardValue(row.seasonal_customer_interruption_instances)} event-level customer-out instances · rank #${row.instances_rank_2021_24}`],
+          ["Fault events over 72 hours",`${cardValue(row.fault_events_over_72h)} events`,`${cardValue(row.over72_rate_per_10000_season_meter_years)} per 10,000 seasonal meter-years · rank #${row.over72_rank_2021_24}`],
+          ["Customer-hours-lost rate",cardValue(row.customer_hours_rate_per_10000_season_meter_years),`${cardValue(row.customer_hours_lost)} reported field total ÷ ${denominator} seasonal meter-years × 10,000 · rank #${row.customer_hours_rank_2021_24}`]
         ];
         for (const [label,text,note] of tileValues) { const tile = document.createElement("div"); tile.className = "county-card-metric"; addText(tile,"strong",label); addText(tile,"span",text); addText(tile,"small",note); tiles.append(tile); }
         card.append(tiles);
