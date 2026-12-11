@@ -1204,7 +1204,7 @@ function deterministicQuestionAnswer(decision) {
     if (asksLongFaultCounts && top) return `Highest all-year county totals of recorded Fault events lasting over 72 hours (2021–2024): ${top}.${trend} These are recorded event counts, not household outage probabilities.`;
     if (asksAnnualTrend && series.length) return `Recorded national Fault events lasting over 72 hours: ${series.map(([year, count]) => `${year}: ${count}`).join(", ")}. This was not a steady year-on-year rise; the net change from 2021 to 2024 was ${series.at(-1)[1] - series[0][1]} more records, driven by a sharp 2024 increase. The summaries do not establish why.`;
   }
-  if (/\\bwinter\\b/i.test(question) && /\\bsummer\\b/i.test(question) && /compar|priorit|rank/i.test(question)) {
+  if (/\bwinter\b/i.test(question) && /\bsummer\b/i.test(question) && /compar|priorit|rank/i.test(question)) {
     const topFive = (season) => HISTORICAL_TREND_SUMMARY.seasonal_pooled[season].top_5_composite_counties_2021_24
       .map((row) => `${row.county} (#${row.rank})`);
     const winter = topFive("winter");
