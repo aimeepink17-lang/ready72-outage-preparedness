@@ -1237,9 +1237,9 @@ function deterministicQuestionAnswer(decision) {
 async function aiExplanation(decision, env) {
   if (!decision.in_scope) return { text: deterministicQuestionAnswer(decision), status: "out_of_scope_guardrail" };
   const managerQuestion = String(decision.question || "");
-  const asksLongEventSummary = /(?:over\\s*72|>\\s*72|72\\s*(?:hours?|h)\\b|long.?duration)/i.test(managerQuestion)
+  const asksLongEventSummary = /(?:over\s*72|>\s*72|72\s*(?:hours?|h)\b|long.?duration)/i.test(managerQuestion)
     && /(?:county|counties|most|top|highest|fault|event|annual|rising|trend|year)/i.test(managerQuestion);
-  const asksSeasonComparison = /\\bwinter\\b/i.test(managerQuestion) && /\\bsummer\\b/i.test(managerQuestion) && /compar|priorit|rank/i.test(managerQuestion);
+  const asksSeasonComparison = /\bwinter\b/i.test(managerQuestion) && /\bsummer\b/i.test(managerQuestion) && /compar|priorit|rank/i.test(managerQuestion);
   if (asksLongEventSummary || asksSeasonComparison) return { text: deterministicQuestionAnswer(decision), status: "policy_answer" };
   if (/\brehearsal\b|\bwhat[ -]?if\b.*(?:warn|reserve|overflow|package|capacity|override)|(?:warn|reserve|overflow|package|capacity|override).*\bwhat[ -]?if\b|\bsimulat(?:e|d|ion)\b/i.test(managerQuestion) || /(how|what).*(count(?:y|ies)).*(compar|normaliz|normalis|rank)|(?:compar|normaliz|normalis).*(count(?:y|ies))/i.test(managerQuestion)) return { text: deterministicQuestionAnswer(decision), status: "policy_answer" };
   if (!env.OPENAI_API_KEY) return { text: deterministicQuestionAnswer(decision), status: "AI explanation not configured; deterministic policy result shown." };
