@@ -13,7 +13,7 @@ The **Customer advice** view accepts a county, shows current Met Éireann warnin
 
 The Worker reads three published, derived-only CSV feeds from the READY72 Sheet: County_Baseline (26 rows), Seasonal_Evidence (104 rows) and Warning_Evidence (16 rows). Anyone with the feed URLs can read these summary tabs. They do not contain the raw ESB FOI workbooks or event-level rows. The GitHub Pages app is public, and no sign-in is required to use it.
 
-The Worker stores the OpenAI API key as the server-side Cloudflare Secret `OPENAI_API_KEY`. The key is not included in this repository or the browser. The prototype caps AI calls at 5 per minute, 25 per UTC day and 1,000 total for this deployment. The total counter is persistent and was retained when the allowance was increased. This is a prototype safety limit, separate from the brief's 1,000-questions-per-month cost scenario. Output is capped at 500 tokens in Campaign Planning and 450 in Customer Advice. When the allowance is used or the counter is unavailable, the deterministic result remains available.
+The Worker stores the OpenAI API key as the server-side Cloudflare Secret `OPENAI_API_KEY`. The key is not included in this repository or the browser. The prototype caps AI calls at 5 per minute, 100 per UTC day and 1,000 total for this deployment. The total counter is persistent and was retained when the allowance was increased. This is a prototype safety limit, separate from the brief's 1,000-questions-per-month cost scenario. Output is capped at 500 tokens in Campaign Planning and 450 in Customer Advice. When the allowance is used or the counter is unavailable, the deterministic result remains available.
 
 ## Checks and interpretation
 
