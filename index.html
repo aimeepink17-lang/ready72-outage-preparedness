@@ -279,6 +279,7 @@
     function setStatus(id, message, error = false) { $(id).textContent = message; $(id).classList.toggle("error", error); }
     function addText(parent, tag, text, className = "") { const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; parent.append(node); return node; }
     function value(value, suffix = "") { return value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? "—" : `${Number(value).toLocaleString(undefined,{maximumFractionDigits:2})}${suffix}`; }
+    function hasNumericValue(value) { return value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)); }
     function cardValue(value, suffix = "") {
       if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) return "—";
       const number = Number(value);
@@ -344,11 +345,20 @@
       for (const warning of data.warnings) addText(warnings, "li", `${warning.headline || `${warning.type} ${warning.level}`} · issued ${formatTime(warning.issued)} · valid from ${formatTime(warning.onset)} · expires ${formatTime(warning.expiry)}${warning.description ? ` — ${warning.description}` : ""}`);
       const forecast = data.forecast || {};
       const lastPeriod = forecast.periods?.at(-1);
-      $("forecastMeta").textContent = forecast.periods?.length
-        ? `Met Éireann · checked ${formatTime(forecast.checkedAt)} · updated ${formatTime(forecast.updatedAt)} · outlook through ${formatTime(lastPeriod?.to)} · ${forecast.location_basis}.`
+      const hasForecastPeriods = Boolean(forecast.periods?.length);
+      const hasForecastReading = (forecast.periods || []).some((period) => ["temperature_c", "wind_gust_kmh", "precipitation_mm"].some((field) => hasNumericValue(period[field])));
+      $("forecastMeta").textContent = hasForecastPeriods
+        ? hasForecastReading
+          ? `Met Éireann · checked ${formatTime(forecast.checkedAt)} · updated ${formatTime(forecast.updatedAt)} · outlook through ${formatTime(lastPeriod?.to)} · ${forecast.location_basis}.`
+          : `Met Éireann returned forecast periods through ${formatTime(lastPeriod?.to)}, but numeric weather readings are unavailable.`
         : "No usable forecast periods were returned.";
-      $("forecastError").hidden = !data.forecast_error;
-      $("forecastError").textContent = data.forecast_error ? `Forecast unavailable: ${data.forecast_error}. Warning and historical context are shown separately.` : "";
+      const forecastErrorText = data.forecast_error
+        ? `Forecast unavailable: ${data.forecast_error}. Warning and historical context are shown separately.`
+        : hasForecastPeriods && !hasForecastReading
+          ? "Forecast readings are unavailable for this check. Warning and historical context are shown separately."
+          : "";
+      $("forecastError").hidden = !forecastErrorText;
+      $("forecastError").textContent = forecastErrorText;
       const forecastRows = $("forecastRows"); forecastRows.replaceChildren();
       for (const day of summarizeForecastByDay(forecast.periods)) {
         const row = document.createElement("tr");
@@ -565,7 +575,7 @@
       const forecastUnavailableCount = ranked.filter((row) => !row.forecast_timing?.available).length;
       const forecastAvailable = ranked.filter((row) => row.forecast_timing?.available);
       const forecastPeak = (field) => forecastAvailable
-        .filter((row) => Number.isFinite(Number(row.forecast_timing[field])))
+        .filter((row) => hasNumericValue(row.forecast_timing[field]))
         .reduce((best,row) => !best || Number(row.forecast_timing[field]) > Number(best.forecast_timing[field]) ? row : best, null);
       const peakGust = forecastPeak("max_gust_kmh");
       const peakRain6h = forecastPeak("max_rain_6h_mm");
