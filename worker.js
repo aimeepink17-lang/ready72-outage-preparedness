@@ -581,21 +581,31 @@ function formatForecastError(error) {
   return `${status}: ${detail}${diagnostic}`;
 }
 
-function forecastResponseDiagnostic(xml, response, receivedAt) {
-  const pattern = /<(?:[\\w.-]+:)?time\\b([^>]*)>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?time\\s*>/gi;
-  const periods = [...String(xml || "").matchAll(pattern)];
-  const first = periods[0]?.[2] || "";
-  const keys = [...new Set([...first.matchAll(/<(?:[\\w.-]+:)?([\\w.-]+)\\b[^>]*\\/?\\s*>/g)].map((m) => m[1]).filter((key) => key.toLowerCase() !== "location"))];
-  const has = (body, name) => new RegExp("<(?:[\\\\w.-]+:)?" + name + "\\\\b", "i").test(body);
+function forecastResponseDiagnostic(xml, response, requestUrl, receivedAt, parsedPeriods = []) {
+  const pattern = /<(?:[\w.-]+:)?time\b([^>]*)>([\s\S]*?)<\/(?:[\w.-]+:)?time\s*>/gi;
+  const rawPeriods = [...String(xml || "").matchAll(pattern)];
+  const firstBody = rawPeriods[0]?.[2] || "";
+  const keysIn = (body) => [...new Set([...body.matchAll(/<(?:[\w.-]+:)?([\w.-]+)\b[^>]*\/?\s*>/g)]
+    .map((match) => match[1]).filter((name) => name.toLowerCase() !== "location"))];
+  const countFieldPeriods = (field) => rawPeriods.filter((period) =>
+    new RegExp("<(?:(?:[\\w.-]+):)?" + field + "\\b", "i").test(period[2])).length;
+  const inWindowPeriods = rawPeriods.filter((period) => {
+    const to = xmlAttributes(period[1]).to;
+    const timestamp = Date.parse(to || "");
+    return Number.isFinite(timestamp) && timestamp >= receivedAt - 60 * 60 * 1000 && timestamp <= receivedAt + FORECAST_HORIZON_HOURS * 60 * 60 * 1000;
+  }).length;
   return {
     status: response.status,
     content_type: response.headers.get("content-type") || "missing",
-    periods_received: periods.length,
-    first_period_keys: keys,
-    windGust_periods: periods.filter((p) => has(p[2], "windGust")).length,
-    windSpeed_periods: periods.filter((p) => has(p[2], "windSpeed")).length,
-    precipitation_periods: periods.filter((p) => has(p[2], "precipitation")).length,
-    checked_at: new Date(receivedAt).toISOString()
+    body_length: String(xml || "").length,
+    body_prefix_200: String(xml || "").slice(0, 200),
+    periods_received: rawPeriods.length,
+    first_period_keys: keysIn(firstBody),
+    windGust_periods: countFieldPeriods("windGust"),
+    windSpeed_periods: countFieldPeriods("windSpeed"),
+    precipitation_periods: countFieldPeriods("precipitation"),
+    periods_in_parser_window: inWindowPeriods,
+    parsed_periods: parsedPeriods.length
   };
 }
 
@@ -622,7 +632,7 @@ async function fetchForecastOnce(point, now, url, stats = null) {
     const error = new Error("Met Eireann forecast response contained periods but no numeric weather readings");
     error.status = response.status;
     error.responseText = "HTTP response contained forecast periods without numeric weather readings";
-    if (String(point.basis || "").toLowerCase().includes("cork")) error.diagnostic = forecastResponseDiagnostic(xml, response, now);
+    if (String(point.basis || "").toLowerCase().includes("cork")) error.diagnostic = forecastResponseDiagnostic(xml, response, url, now, periods);
     throw error;
   }
   return {
@@ -1162,7 +1172,7 @@ async function applyCampaignForecasts(decision, now, env = {}, capRequestCount =
     external_limit_assumed: WORKER_EXTERNAL_SUBREQUEST_LIMIT,
     safety_headroom: WORKER_EXTERNAL_SUBREQUEST_HEADROOM
   };
-  decision.forecast_error = withForecasts.find((row) => row.forecast_error)?.forecast_error || null;
+  decision.forecast_error = withForecasts.find((row) => row.county === "Cork" && row.forecast_error)?.forecast_error || withForecasts.find((row) => row.forecast_error)?.forecast_error || null;
   const ordered = withForecasts.sort((a, b) =>
     (b.alert_level - a.alert_level) ||
     (Number(b.current_warning) - Number(a.current_warning)) ||
