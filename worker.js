@@ -576,8 +576,27 @@ export function forecastSubrequestPlan(staleForecastCount, capRequestCount = 0) 
 
 function formatForecastError(error) {
   const status = Number.isInteger(error?.status) ? `HTTP ${error.status}` : error?.name === "TimeoutError" ? "timeout" : "request/parse error";
-  const detail = String(error?.message || error || "Unknown forecast error").replace(/\\s+/g, " ").trim().slice(0, 360);
-  return `${status}: ${detail}`;
+  const detail = String(error?.message || error || "Unknown forecast error").replace(/\\s+/g, " ").trim().slice(0, error?.diagnostic ? 1700 : 360);
+  const diagnostic = error?.diagnostic ? `; Cork response diagnostic ${JSON.stringify(error.diagnostic).slice(0, 950)}` : "";
+  return `${status}: ${detail}${diagnostic}`;
+}
+
+function forecastResponseDiagnostic(xml, response, receivedAt) {
+  const pattern = /<(?:[\\w.-]+:)?time\\b([^>]*)>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?time\\s*>/gi;
+  const periods = [...String(xml || "").matchAll(pattern)];
+  const first = periods[0]?.[2] || "";
+  const keys = [...new Set([...first.matchAll(/<(?:[\\w.-]+:)?([\\w.-]+)\\b[^>]*\\/?\\s*>/g)].map((m) => m[1]).filter((key) => key.toLowerCase() !== "location"))];
+  const has = (body, name) => new RegExp("<(?:[\\\\w.-]+:)?" + name + "\\\\b", "i").test(body);
+  return {
+    status: response.status,
+    content_type: response.headers.get("content-type") || "missing",
+    periods_received: periods.length,
+    first_period_keys: keys,
+    windGust_periods: periods.filter((p) => has(p[2], "windGust")).length,
+    windSpeed_periods: periods.filter((p) => has(p[2], "windSpeed")).length,
+    precipitation_periods: periods.filter((p) => has(p[2], "precipitation")).length,
+    checked_at: new Date(receivedAt).toISOString()
+  };
 }
 
 async function fetchForecastOnce(point, now, url, stats = null) {
@@ -603,6 +622,7 @@ async function fetchForecastOnce(point, now, url, stats = null) {
     const error = new Error("Met Eireann forecast response contained periods but no numeric weather readings");
     error.status = response.status;
     error.responseText = "HTTP response contained forecast periods without numeric weather readings";
+    if (String(point.basis || "").toLowerCase().includes("cork")) error.diagnostic = forecastResponseDiagnostic(xml, response, now);
     throw error;
   }
   return {
