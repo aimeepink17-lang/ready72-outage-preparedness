@@ -592,13 +592,18 @@ async function fetchForecastOnce(point, now, url, stats = null) {
     throw error;
   }
   const contentType = (response.headers.get("content-type") || "").toLowerCase();
-  if (!/(xml|text)/.test(contentType)) throw new Error("Met Eireann forecast API returned an unexpected content type");
+  if (!/(xml|text)/.test(contentType)) { const error = new Error("Met Eireann forecast API returned an unexpected content type"); error.status = response.status; error.responseText = `content-type: ${contentType || "missing"}`; throw error; }
   const xml = await response.text();
   if (/<(?:[\\w.-]+:)?error\\b/i.test(xml) || /exception/i.test(xml.slice(0, 1000))) throw new Error("Met Eireann forecast API returned an error document");
   const created = xml.match(/<(?:[\\w.-]+:)?weatherdata\\b[^>]*\\bcreated=["']([^"']+)["']/i)?.[1] || null;
-  const periods = parseForecastXml(xml, now);
+  let periods;
+  try { periods = parseForecastXml(xml, now); }
+  catch (cause) { const error = new Error(`Met Eireann forecast response could not be parsed: ${cause?.message || cause}`); error.status = response.status; error.responseText = "Forecast response could not be parsed"; throw error; }
   if (!periods.some((period) => [period.temperature_c, period.wind_kmh, period.wind_gust_kmh, period.precipitation_mm].some(isForecastNumber))) {
-    throw new Error("Met Eireann forecast response contained periods but no numeric weather readings");
+    const error = new Error("Met Eireann forecast response contained periods but no numeric weather readings");
+    error.status = response.status;
+    error.responseText = "HTTP response contained forecast periods without numeric weather readings";
+    throw error;
   }
   return {
     source: FORECAST_URL,
@@ -649,13 +654,13 @@ export async function loadForecast(point, now, env = {}, retryBudget = null, sta
         if (forecastCache.size >= 64) forecastCache.delete(forecastCache.keys().next().value);
         forecastCache.set(cacheKey, { forecast, expiresAt: now + FORECAST_CACHE_TTL_MS });
       }
+      if (firstFailure) forecast.first_failure = formatForecastError(firstFailure);
       return forecast;
     } catch (error) {
       if (attempt === 0) {
         firstFailure = error;
-        const retryable = error?.status === 429 || (Number.isInteger(error?.status) && error.status >= 500) || error?.name === "TimeoutError" || error?.name === "AbortError" || (error instanceof TypeError && !error?.responseText);
-        if (!retryable) throw error;
         if (retryBudget && retryBudget.remaining <= 0) {
+          if (stats) stats.budgetSkipped++;
           const skipped = new Error(`Forecast retry skipped after per-campaign retry limit; first failure (${formatForecastError(firstFailure)})`);
           skipped.status = firstFailure?.status ?? null;
           skipped.responseText = firstFailure?.responseText || "";
