@@ -512,7 +512,7 @@ function xmlAttributes(source) {
 
 function xmlTagAttributes(source, tagName) {
   const escaped = tagName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = String(source || "").match(new RegExp(`<(?:(?:[\\w.-]+):)?${escaped}\b([^>]*)\\/?\\s*>`, "i"));
+  const match = String(source || "").match(new RegExp(`<(?:(?:[\\w.-]+):)?${escaped}\\b([^>]*)\\/?\\s*>`, "i"));
   return match ? xmlAttributes(match[1]) : {};
 }
 
