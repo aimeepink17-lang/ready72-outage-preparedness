@@ -573,6 +573,7 @@
       const forecastLaterCount = ranked.filter((row) => row.forecast_timing?.weather_review && row.forecast_timing?.signal_level === 1).length;
       const weatherReviewCount = ranked.filter((row) => row.forecast_timing?.weather_review).length;
       const forecastUnavailableCount = ranked.filter((row) => !row.forecast_timing?.available).length;
+      const forecastRequestSummary = data.forecast_request_summary || {};
       const forecastAvailable = ranked.filter((row) => row.forecast_timing?.available);
       const forecastPeak = (field) => forecastAvailable
         .filter((row) => hasNumericValue(row.forecast_timing[field]))
@@ -608,6 +609,7 @@
         ["Counties raised by warning", String(upgradedCount)],
         ["Forecast weather reviews", `${weatherReviewCount} total · ${forecastSoonCount} within 72 hours · ${forecastLaterCount} in days 4–10`],
         ["Highest 10-day forecast readings", peakForecastText],
+        ["Forecast calls", `${Number(forecastRequestSummary.cached_counties || 0)} cached · ${Number(forecastRequestSummary.fetched_counties || 0)} fetched · ${Number(forecastRequestSummary.forecast_http_requests || 0)} requests`],
         ["Seasonal baseline packages", `${baselinePackages} · ${ranked.filter((row) => row.baseline_campaign_slot).length} of ${value(baselineCapacity)} available`],
         ["Reserve packages recommended", `${reservePackages.length} of ${value(reserveCapacity)} available · ${reservePackages.map((row) => row.county).join(", ") || "none"}`],
         ["Additional warning candidates", `${overflow.length}${overflow.length ? ` · ${overflow.map((row) => row.county).join(", ")}` : " · none"}`]
@@ -620,6 +622,7 @@
       addText(slots,"span",overflow.length + " overflow candidate(s) · manager decision","slot-pill overflow");
       snapshot.append(slots);
       addText(snapshot,"p",`Warnings and forecast refreshed ${formatTime(data.sources?.checked_at_utc)}; forecast checked ${formatTime(data.sources?.forecast_checked_at_utc)} through ${formatTime(data.sources?.forecast_window_through)}. Warning county counts include only qualifying warnings mapped to the Sheet.`,"muted");
+      if (data.forecast_error) addText(snapshot,"p",`Forecast source error: ${data.forecast_error}`,"muted");
       const reserveLabel = reservePackages.map((row) => "R" + row.campaign_surge_slot + ". " + row.county + " (" + row.campaign_selection_basis + ")").join(" · ") || "none recommended this review";
       $("allocationSummary").textContent = "Quarterly baseline (" + baselineCapacity + " planned): " + baselinePackages + ". Additional reserve positions (up to " + reserveCapacity + " in the active plan): " + reserveLabel + ". Overflow: " + (overflow.map((row) => row.county + " (" + row.trigger + ")").join(", ") || "none") + ". Tie-break: " + (data.reserve_tie_break || "not returned").replace(/[.]+$/, "") + ". Each package is a tailored county preparedness message, partner distribution and follow-up check. Baseline work is retained unless the Campaign Manager explicitly replaces an unstarted reserve after Operations checks status. This snapshot has no approval or delivery log. Routine advice remains available in every county. Nothing is sent.";
       const sourceMeta = $("dataSourceMeta"); sourceMeta.replaceChildren();

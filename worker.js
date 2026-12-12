@@ -272,6 +272,10 @@ const CAP_BASE = "https://cap.met.ie/";
 const FORECAST_URL = "https://openaccess.pf.api.met.ie/metno-wdb2ts/locationforecast";
 const FORECAST_CACHE_TTL_MS = 10 * 60 * 1000;
 const FORECAST_MAX_CONCURRENCY = 6;
+const FORECAST_MAX_RETRIES_PER_CAMPAIGN = 6;
+const WORKER_EXTERNAL_SUBREQUEST_LIMIT = 50;
+const WORKER_EXTERNAL_SUBREQUEST_HEADROOM = 5;
+const MAX_CAP_DETAIL_LOOKUPS_PER_REVIEW = 10;
 const FORECAST_RETRY_DELAY_MS = 500;
 const forecastCache = new Map();
 let forecastActiveRequests = 0;
@@ -472,6 +476,7 @@ export async function loadWarnings(now, env = {}) {
   const body = await response.json();
   if (!Array.isArray(body)) throw new Error("Met Eireann warning feed was not a JSON list");
   const output = [];
+  let capRequestCount = 0;
   for (const item of body) {
     if (!item || typeof item !== "object") throw new Error("Met Eireann feed contains a malformed warning record");
     const warning = warningBase(item, now);
@@ -485,6 +490,8 @@ export async function loadWarnings(now, env = {}) {
       continue;
     }
     if (!warning.cap_id) throw new Error("An eligible warning has no county regions or linked CAP record");
+    if (capRequestCount >= MAX_CAP_DETAIL_LOOKUPS_PER_REVIEW) throw new Error(`Warning review stopped safely after ${MAX_CAP_DETAIL_LOOKUPS_PER_REVIEW} CAP detail lookups to protect the Worker subrequest budget`);
+    capRequestCount++;
     const capUrl = /^https?:\/\//i.test(warning.cap_id) ? warning.cap_id : `${CAP_BASE}${encodeURIComponent(warning.cap_id)}.xml`;
     const capResponse = await fetch(capUrl, { headers: { "Accept": "application/xml,text/xml" }, cf: { cacheTtl: 0, cacheEverything: false } });
     if (!capResponse.ok) throw new Error(`CAP area lookup failed (HTTP ${capResponse.status})`);
@@ -494,7 +501,7 @@ export async function loadWarnings(now, env = {}) {
     const counties = [...new Set(areas.flatMap((area) => area.split(",").flatMap((part) => normalized(part) === "ireland" ? COUNTY_NAMES : [canonicalCounty(part)]).filter(Boolean)))];
     output.push({ ...warning, counties, area_descriptions: areas, cap_url: capUrl });
   }
-  return { warnings: output, checkedAt: new Date(now).toISOString(), cacheControl: response.headers.get("cache-control") || "not supplied", lastModified: response.headers.get("last-modified") || null };
+  return { warnings: output, checkedAt: new Date(now).toISOString(), cacheControl: response.headers.get("cache-control") || "not supplied", lastModified: response.headers.get("last-modified") || null, capRequestCount };
 }
 
 function xmlAttributes(source) {
@@ -555,13 +562,26 @@ function forecastCacheKey(point) {
   return `${Number(point.lat).toFixed(4)};${Number(point.lon).toFixed(4)}`;
 }
 
+export function forecastSubrequestPlan(staleForecastCount, capRequestCount = 0) {
+  const nonForecastExternal = 3 + 1 + capRequestCount + 1; // three Sheets, warning feed/CAP, and one reserved OpenAI call
+  const forecastBudget = Math.max(0, WORKER_EXTERNAL_SUBREQUEST_LIMIT - WORKER_EXTERNAL_SUBREQUEST_HEADROOM - nonForecastExternal);
+  const canFetchAllStale = staleForecastCount <= forecastBudget;
+  return {
+    canFetchAllStale,
+    maxForecastRequests: canFetchAllStale ? forecastBudget : 0,
+    retryBudget: canFetchAllStale ? Math.min(FORECAST_MAX_RETRIES_PER_CAMPAIGN, forecastBudget - staleForecastCount) : 0,
+    safeExternalCeiling: WORKER_EXTERNAL_SUBREQUEST_LIMIT - WORKER_EXTERNAL_SUBREQUEST_HEADROOM
+  };
+}
+
 function formatForecastError(error) {
   const status = Number.isInteger(error?.status) ? `HTTP ${error.status}` : error?.name === "TimeoutError" ? "timeout" : "request/parse error";
   const detail = String(error?.message || error || "Unknown forecast error").replace(/\\s+/g, " ").trim().slice(0, 360);
   return `${status}: ${detail}`;
 }
 
-async function fetchForecastOnce(point, now, url) {
+async function fetchForecastOnce(point, now, url, stats = null) {
+  if (stats) stats.externalRequests++;
   const response = await fetch(url, { headers: { "Accept": "application/xml,text/xml" }, signal: AbortSignal.timeout(12000), cf: { cacheTtl: 0, cacheEverything: false } });
   if (!response.ok) {
     let responseText = "";
@@ -602,7 +622,7 @@ async function withForecastSlot(operation) {
   }
 }
 
-export async function loadForecast(point, now, env = {}) {
+export async function loadForecast(point, now, env = {}, retryBudget = null, stats = null, allowFetch = true) {
   if (env.TEST_FORECAST_PERIODS !== undefined) {
     return { source: FORECAST_URL, checkedAt: new Date(now).toISOString(), validThrough: env.TEST_FORECAST_VALID_THROUGH || null, periods: env.TEST_FORECAST_PERIODS, location_basis: point.basis };
   }
@@ -610,13 +630,21 @@ export async function loadForecast(point, now, env = {}) {
   const cacheKey = forecastCacheKey(point);
   if (cacheKey) {
     const cached = forecastCache.get(cacheKey);
-    if (cached && cached.expiresAt > now) return { ...cached.forecast, cache_hit: true };
+    if (cached && cached.expiresAt > now) {
+      if (stats) stats.cacheHits++;
+      return { ...cached.forecast, cache_hit: true };
+    }
     if (cached) forecastCache.delete(cacheKey);
   }
+  if (!allowFetch) {
+    if (stats) stats.budgetSkipped++;
+    throw new Error("Forecast fetch skipped to preserve the Worker subrequest safety margin; review again after warning details are available.");
+  }
+  if (stats) stats.countiesFetched++;
   let firstFailure;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const forecast = await withForecastSlot(() => fetchForecastOnce(point, now, url));
+      const forecast = await withForecastSlot(() => fetchForecastOnce(point, now, url, stats));
       if (cacheKey) {
         if (forecastCache.size >= 64) forecastCache.delete(forecastCache.keys().next().value);
         forecastCache.set(cacheKey, { forecast, expiresAt: now + FORECAST_CACHE_TTL_MS });
@@ -625,6 +653,16 @@ export async function loadForecast(point, now, env = {}) {
     } catch (error) {
       if (attempt === 0) {
         firstFailure = error;
+        const retryable = error?.status === 429 || (Number.isInteger(error?.status) && error.status >= 500) || error?.name === "TimeoutError" || error?.name === "AbortError" || (error instanceof TypeError && !error?.responseText);
+        if (!retryable) throw error;
+        if (retryBudget && retryBudget.remaining <= 0) {
+          const skipped = new Error(`Forecast retry skipped after per-campaign retry limit; first failure (${formatForecastError(firstFailure)})`);
+          skipped.status = firstFailure?.status ?? null;
+          skipped.responseText = firstFailure?.responseText || "";
+          throw skipped;
+        }
+        if (retryBudget) retryBudget.remaining--;
+        if (stats) stats.retries++;
         await new Promise((resolve) => setTimeout(resolve, FORECAST_RETRY_DELAY_MS));
       } else {
         const failure = new Error(`First attempt failed (${formatForecastError(firstFailure)}); retry failed (${formatForecastError(error)})`);
@@ -1071,15 +1109,34 @@ function deterministicDecision(rows, seasonalRows, warnings, checkedAt, question
     question, checked_at_utc: checkedAt };
 }
 
-async function applyCampaignForecasts(decision, now, env = {}) {
+async function applyCampaignForecasts(decision, now, env = {}, capRequestCount = 0) {
+  const forecastStats = { cacheHits: 0, countiesFetched: 0, externalRequests: 0, retries: 0, budgetSkipped: 0 };
+  const staleForecastCount = env.TEST_FORECAST_PERIODS !== undefined ? 0 : decision.ranked_counties.filter((row) => {
+    const key = forecastCacheKey(forecastPoint({}, row.county));
+    const cached = key ? forecastCache.get(key) : null;
+    return !cached || cached.expiresAt <= now;
+  }).length;
+  const requestPlan = forecastSubrequestPlan(staleForecastCount, capRequestCount);
+  const retryBudget = { remaining: requestPlan.retryBudget };
   const withForecasts = await mapWithConcurrency(decision.ranked_counties, FORECAST_MAX_CONCURRENCY, async (row) => {
     try {
-      const forecast = await loadForecast(forecastPoint({}, row.county), now, env);
+      const forecast = await loadForecast(forecastPoint({}, row.county), now, env, retryBudget, forecastStats, requestPlan.canFetchAllStale);
       return { ...row, forecast_error: null, forecast_timing: summarizeCampaignForecast(forecast, now) };
     } catch (error) {
       return { ...row, forecast_error: error.message, forecast_timing: summarizeCampaignForecast({ error: error.message, source: FORECAST_URL }, now) };
     }
   });
+  decision.forecast_request_summary = {
+    cached_counties: forecastStats.cacheHits,
+    fetched_counties: forecastStats.countiesFetched,
+    forecast_http_requests: forecastStats.externalRequests,
+    retries: forecastStats.retries,
+    budget_skipped_counties: forecastStats.budgetSkipped,
+    cap_detail_lookups: capRequestCount,
+    estimated_external_subrequests: 4 + capRequestCount + forecastStats.externalRequests + 1,
+    external_limit_assumed: WORKER_EXTERNAL_SUBREQUEST_LIMIT,
+    safety_headroom: WORKER_EXTERNAL_SUBREQUEST_HEADROOM
+  };
   decision.forecast_error = withForecasts.find((row) => row.forecast_error)?.forecast_error || null;
   const ordered = withForecasts.sort((a, b) =>
     (b.alert_level - a.alert_level) ||
@@ -1574,7 +1631,7 @@ export async function handleRequest(request, env = {}) {
     }
     decision.ranked_counties = decision.ranked_counties.map((row) => ({ ...row, warning_evidence: evidenceByCounty.get(row.county) || [] }));
     decision.eligible_counties = decision.ranked_counties.filter((row) => row.current_warning);
-    await applyCampaignForecasts(decision, now, env);
+    await applyCampaignForecasts(decision, now, env, live.capRequestCount || 0);
     const ai = await aiExplanation(decision, env);
     const publicWarnings = decision.warnings.map((w) => ({ id: w.id, type: w.type, level: w.level, status: w.status, issued: w.issued, onset: w.onset, expiry: w.expiry, headline: w.headline, description: w.description, counties: w.counties, valid: w.valid, qualifying: w.qualifying, area_descriptions: w.area_descriptions, rehearsal: Boolean(w.rehearsal) }));
     return jsonResponse(request, env, {
@@ -1600,6 +1657,7 @@ export async function handleRequest(request, env = {}) {
       forecast_eligible_counties: decision.forecast_eligible_counties,
       forecast_summary: decision.forecast_summary,
       forecast_error: decision.forecast_error || null,
+      forecast_request_summary: decision.forecast_request_summary,
       season: decision.season,
       in_scope: decision.in_scope,
       warnings: publicWarnings,
